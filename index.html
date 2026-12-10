@@ -1,16 +1,834 @@
+
 <!doctype html>
-<html lang="en"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Pixora — Share your moments</title><link rel="stylesheet" href="style.css"></head>
-<body><aside class="sidebar"><a class="brand" href="#">✦ pixora</a><nav>
-<button class="active">⌂ Home</button><button>⌕ Explore</button><button>▷ Reels</button><button>✉ Messages</button><button>♡ Notifications</button><button>◉ Profile</button></nav>
-<button class="create" id="openCreate">＋ Create post</button><button class="theme" id="themeToggle">◐ Switch theme</button></aside>
-<main><header><a class="brand" href="#">✦ pixora</a><button class="theme" id="mobileTheme">◐</button></header>
-<div class="layout"><section class="feed"><div class="heading"><div><small>YOUR DAILY DOSE OF INSPIRATION</small><h1>Home feed</h1></div><button class="create round" id="topCreate">＋</button></div>
-<section class="stories"><b>Stories</b><div class="story-row"><div class="story"><i>＋</i><small>Your story</small></div><div class="story"><i> A </i><small>ananya</small></div><div class="story"><i> R </i><small>rahul.jpg</small></div><div class="story"><i> M </i><small>meera</small></div><div class="story"><i> K </i><small>karan_</small></div></div></section>
-<h2>For you</h2><div id="posts">
-<article class="post"><div class="user"><i>A</i><div><b>ananya.shah</b><small>2 hours ago · Goa, India</small></div><span>•••</span></div><img class="post-img" src="https://images.unsplash.com/photo-1512343879784-a960bf40e7f2?auto=format&fit=crop&w=1100&q=80" alt="Beach"><div class="actions"><button class="like">♡</button><button>▢</button><button>➤</button><button class="save">♧</button></div><p><b class="count">1,284 likes</b></p><p><b>ananya.shah</b> Somewhere between the sky and the sea. 🌴</p><small>View all 38 comments</small></article>
-<article class="post"><div class="user"><i>R</i><div><b>rahul.frames</b><small>5 hours ago · Mumbai</small></div><span>•••</span></div><img class="post-img" src="https://images.unsplash.com/photo-1519608487953-e999c86e7455?auto=format&fit=crop&w=1100&q=80" alt="Starry sky"><div class="actions"><button class="like">♡</button><button>▢</button><button>➤</button><button class="save">♧</button></div><p><b class="count">892 likes</b></p><p><b>rahul.frames</b> A little reminder to look up. ✨</p><small>View all 21 comments</small></article></div>
-<p class="note">Pixora preview · Sample posts only. Real accounts and shared posts come in the next steps.</p></section>
-<aside class="suggestions"><div class="user"><i>Y</i><div><b>your.name</b><small>Your profile</small></div><a>Switch</a></div><h3>People you may know</h3><p>🟣 sakshi.p <a>Follow</a></p><p>🟢 varun_clicks <a>Follow</a></p><p>🟠 neha_here <a>Follow</a></p><small>About · Help · Privacy · Terms<br><br>© 2026 PIXORA</small></aside></div></main>
-<dialog id="createDialog"><form method="dialog" class="dialog-head"><h2>Create a post</h2><button>×</button></form><form id="postForm"><label class="upload" for="photo">＋<b>Choose a photo</b><small>Image preview for this browser only</small><img id="preview" hidden></label><input id="photo" type="file" accept="image/*" hidden><label for="caption">Write a caption</label><textarea id="caption" placeholder="Share what’s on your mind..."></textarea><button class="create" type="submit">Add to preview</button><small>Not published online yet. Database setup comes next.</small></form></dialog>
-<script src="app.js"></script></body></html>
+<html lang="en">
+
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+
+<title>Pixora — Share your moments</title>
+
+<link rel="stylesheet" href="style.css">
+
+<style>
+
+/* PROFILE DIALOG */
+
+.profile-dialog {
+  width: min(520px, 92vw);
+  max-height: 85vh;
+  overflow-y: auto;
+  border: 1px solid #39364c;
+  border-radius: 20px;
+  padding: 25px;
+  background: #171724;
+  color: white;
+}
+
+.profile-dialog::backdrop {
+  background: rgba(0,0,0,.78);
+}
+
+.profile-top {
+  display: flex;
+  align-items: center;
+  gap: 18px;
+  margin: 18px 0;
+}
+
+.profile-avatar {
+  width: 90px;
+  height: 90px;
+  flex-shrink: 0;
+  border-radius: 50%;
+  display: grid;
+  place-items: center;
+  background: linear-gradient(135deg,#9265ef,#e06ac2);
+  color: white;
+  font-size: 34px;
+  font-weight: bold;
+}
+
+.profile-stats {
+  display: grid;
+  grid-template-columns: repeat(3,1fr);
+  text-align: center;
+  gap: 8px;
+  margin: 22px 0;
+}
+
+.profile-stats strong {
+  display: block;
+  font-size: 21px;
+}
+
+.profile-stats span {
+  color: #aaa6bb;
+  font-size: 12px;
+}
+
+.profile-actions {
+  display: flex;
+  gap: 10px;
+  margin: 18px 0;
+}
+
+.profile-actions button {
+  flex: 1;
+  padding: 11px;
+  border: 0;
+  border-radius: 9px;
+  background: #302b43;
+  color: white;
+  cursor: pointer;
+}
+
+.profile-dialog label {
+  display: block;
+  margin: 13px 0 6px;
+  font-size: 13px;
+}
+
+.profile-dialog input,
+.profile-dialog textarea {
+  box-sizing: border-box;
+  width: 100%;
+  padding: 12px;
+  border: 1px solid #4b465e;
+  border-radius: 9px;
+  background: #242435;
+  color: white;
+  font: inherit;
+}
+
+.profile-dialog textarea {
+  min-height: 90px;
+  resize: vertical;
+}
+
+.profile-primary {
+  width: 100%;
+  padding: 12px;
+  margin-top: 14px;
+  border: 0;
+  border-radius: 9px;
+  color: white;
+  background: linear-gradient(100deg,#9165ed,#d45ebd);
+  font-weight: bold;
+  cursor: pointer;
+}
+
+.profile-close {
+  float: right;
+  border: 0;
+  background: transparent;
+  color: white;
+  font-size: 24px;
+  cursor: pointer;
+}
+
+.profile-grid {
+  display: grid;
+  grid-template-columns: repeat(3,1fr);
+  gap: 5px;
+  margin-top: 18px;
+}
+
+.profile-grid div {
+  aspect-ratio: 1;
+  border-radius: 7px;
+  background: #252235;
+  display: grid;
+  place-items: center;
+  color: #aaa6bb;
+  font-size: 12px;
+}
+
+.profile-muted {
+  color: #aaa6bb;
+  font-size: 13px;
+}
+
+#profileMessage {
+  font-size: 13px;
+  overflow-wrap: anywhere;
+}
+
+/* MOBILE HEADER ACTIONS */
+
+.mobile-header-actions {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+#mobileTheme,
+#mobileAuth {
+  border: 0;
+  background: transparent;
+  color: var(--text);
+  padding: 8px;
+  cursor: pointer;
+}
+
+#mobileAuth {
+  font-size: 12px;
+  font-weight: bold;
+  background: var(--panel);
+  border: 1px solid var(--line);
+  border-radius: 20px;
+  padding: 9px 12px;
+}
+
+/* MOBILE NAVIGATION */
+
+.mobile-bottom-nav {
+  display: none;
+}
+
+@media(max-width:650px) {
+
+  .mobile-bottom-nav {
+    display: flex;
+    position: fixed;
+    left: 0;
+    right: 0;
+    bottom: 0;
+    width: 100%;
+    min-height: 62px;
+    padding: 7px 8px calc(7px + env(safe-area-inset-bottom, 0px));
+    justify-content: space-around;
+    align-items: center;
+    background: var(--panel);
+    border-top: 1px solid var(--line);
+    z-index: 100;
+  }
+
+  .mobile-bottom-nav button {
+    flex: 1;
+    min-width: 0;
+    border: 0;
+    background: transparent;
+    color: var(--muted);
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 3px;
+    font-size: 10px;
+    padding: 5px 2px;
+    cursor: pointer;
+  }
+
+  .mobile-bottom-nav button span {
+    font-size: 22px;
+    line-height: 1;
+  }
+
+  .mobile-bottom-nav button.active {
+    color: var(--accent);
+    font-weight: bold;
+  }
+
+  .mobile-bottom-nav button:disabled {
+    opacity: .45;
+    cursor: not-allowed;
+  }
+}
+
+</style>
+</head>
+
+<body>
+
+<!-- DESKTOP SIDEBAR -->
+
+<aside class="sidebar">
+
+<a class="brand" href="#">✦ pixora</a>
+
+<nav>
+<button class="active">⌂ Home</button>
+<button>⌕ Explore</button>
+<button>▷ Reels</button>
+<button>✉ Messages</button>
+<button>♡ Notifications</button>
+<button id="profileNav">◉ Profile</button>
+</nav>
+
+<button class="create" id="openCreate">＋ Create post</button>
+
+<button class="theme" id="themeToggle">◐ Switch theme</button>
+
+<div style="margin-top:20px">
+
+<button class="theme" id="authOpen">
+Login / Sign up
+</button>
+
+<p id="authStatus" style="font-size:12px;overflow-wrap:anywhere">
+Not logged in
+</p>
+
+<button class="theme" id="logoutButton" hidden>
+Logout
+</button>
+
+</div>
+
+</aside>
+
+
+<!-- MAIN CONTENT -->
+
+<main>
+
+<!-- MOBILE HEADER -->
+
+<header>
+
+<a class="brand" href="#">✦ pixora</a>
+
+<div class="mobile-header-actions">
+
+<button id="mobileTheme">◐</button>
+
+<button
+id="mobileAuth"
+onclick="document.getElementById('authOpen').click()">
+Login
+</button>
+
+</div>
+
+</header>
+
+
+<div class="layout">
+
+<section class="feed">
+
+
+<!-- HOME HEADING -->
+
+<div class="heading">
+
+<div>
+<small>YOUR DAILY DOSE OF INSPIRATION</small>
+<h1>Home feed</h1>
+</div>
+
+<button class="create round" id="topCreate">＋</button>
+
+</div>
+
+
+<!-- STORIES -->
+
+<section class="stories">
+
+<b>Stories</b>
+
+<div class="story-row">
+
+<div class="story">
+<i>＋</i>
+<small>Your story</small>
+</div>
+
+<div class="story">
+<i>A</i>
+<small>ananya</small>
+</div>
+
+<div class="story">
+<i>R</i>
+<small>rahul.jpg</small>
+</div>
+
+<div class="story">
+<i>M</i>
+<small>meera</small>
+</div>
+
+<div class="story">
+<i>K</i>
+<small>karan_</small>
+</div>
+
+</div>
+
+</section>
+
+
+<h2>For you</h2>
+
+
+<!-- POSTS -->
+
+<div id="posts">
+
+
+<!-- POST 1 -->
+
+<article class="post">
+
+<div class="user">
+
+<i>A</i>
+
+<div>
+<b>ananya.shah</b>
+<small>2 hours ago · Goa, India</small>
+</div>
+
+<span>•••</span>
+
+</div>
+
+<img
+class="post-img"
+src="https://images.unsplash.com/photo-1512343879784-a960bf40e7f2?auto=format&fit=crop&w=1100&q=80"
+alt="Beach"
+>
+
+<div class="actions">
+
+<button class="like">♡</button>
+<button>▢</button>
+<button>➤</button>
+<button class="save">♧</button>
+
+</div>
+
+<p><b class="count">1,284 likes</b></p>
+
+<p>
+<b>ananya.shah</b>
+Somewhere between the sky and the sea. 🌴
+</p>
+
+<small>View all 38 comments</small>
+
+</article>
+
+
+<!-- POST 2 -->
+
+<article class="post">
+
+<div class="user">
+
+<i>R</i>
+
+<div>
+<b>rahul.frames</b>
+<small>5 hours ago · Mumbai</small>
+</div>
+
+<span>•••</span>
+
+</div>
+
+<img
+class="post-img"
+src="https://images.unsplash.com/photo-1519608487953-e999c86e7455?auto=format&fit=crop&w=1100&q=80"
+alt="Starry sky"
+>
+
+<div class="actions">
+
+<button class="like">♡</button>
+<button>▢</button>
+<button>➤</button>
+<button class="save">♧</button>
+
+</div>
+
+<p><b class="count">892 likes</b></p>
+
+<p>
+<b>rahul.frames</b>
+A little reminder to look up. ✨
+</p>
+
+<small>View all 21 comments</small>
+
+</article>
+
+
+</div>
+
+
+<p class="note">
+Pixora preview · Sample posts only. Real shared posts come in future steps.
+</p>
+
+
+</section>
+
+
+<!-- RIGHT SIDEBAR -->
+
+<aside class="suggestions">
+
+<div class="user">
+
+<i>Y</i>
+
+<div>
+<b>your.name</b>
+<small>Your profile</small>
+</div>
+
+<a id="suggestionProfile">View</a>
+
+</div>
+
+<h3>People you may know</h3>
+
+<p>🟣 sakshi.p <a>Follow</a></p>
+<p>🟢 varun_clicks <a>Follow</a></p>
+<p>🟠 neha_here <a>Follow</a></p>
+
+<small>
+About · Help · Privacy · Terms
+<br><br>
+© 2026 PIXORA
+</small>
+
+</aside>
+
+</div>
+
+</main>
+
+
+<!-- MOBILE BOTTOM NAVIGATION -->
+
+<nav class="mobile-bottom-nav">
+
+<button
+class="active"
+onclick="window.scrollTo({top:0,behavior:'smooth'})">
+
+<span>⌂</span>
+Home
+
+</button>
+
+<button disabled title="Coming soon">
+<span>⌕</span>
+Explore
+</button>
+
+<button disabled title="Coming soon">
+<span>▷</span>
+Reels
+</button>
+
+<button onclick="document.getElementById('topCreate').click()">
+<span>＋</span>
+Create
+</button>
+
+<button onclick="document.getElementById('profileNav').click()">
+<span>◉</span>
+Profile
+</button>
+
+</nav>
+
+
+<!-- CREATE POST DIALOG -->
+
+<dialog id="createDialog">
+
+<form method="dialog" class="dialog-head">
+
+<h2>Create a post</h2>
+<button>×</button>
+
+</form>
+
+
+<form id="postForm">
+
+<label class="upload" for="photo">
+
+＋
+
+<b>Choose a photo</b>
+
+<small>Image preview for this browser only</small>
+
+<img id="preview" hidden>
+
+</label>
+
+<input id="photo" type="file" accept="image/*" hidden>
+
+<label for="caption">Write a caption</label>
+
+<textarea
+id="caption"
+placeholder="Share what's on your mind...">
+</textarea>
+
+<button class="create" type="submit">
+Add to preview
+</button>
+
+<small>Not published online yet.</small>
+
+</form>
+
+</dialog>
+
+
+<!-- SIGNUP AND LOGIN DIALOG -->
+
+<dialog id="authDialog" class="profile-dialog">
+
+<button
+type="button"
+class="profile-close"
+id="authClose">
+×
+</button>
+
+<h2>✦ Pixora</h2>
+
+<p id="authHeading">Create your account</p>
+
+
+<!-- SIGNUP FORM -->
+
+<form id="signupForm">
+
+<label>Username</label>
+
+<input
+id="signupUsername"
+required
+maxlength="30"
+placeholder="Choose a username"
+>
+
+<label>Full Name</label>
+
+<input
+id="signupFullName"
+required
+maxlength="60"
+placeholder="Your full name"
+>
+
+<label>Email</label>
+
+<input
+id="signupEmail"
+type="email"
+required
+placeholder="Your email"
+>
+
+<label>Password</label>
+
+<input
+id="signupPassword"
+type="password"
+minlength="8"
+required
+placeholder="Minimum 8 characters"
+>
+
+<button class="profile-primary" type="submit">
+Create Account
+</button>
+
+<p>
+Already have an account?
+<button type="button" id="showLogin">Login</button>
+</p>
+
+</form>
+
+
+<!-- LOGIN FORM -->
+
+<form id="loginForm" hidden>
+
+<label>Email</label>
+
+<input
+id="loginEmail"
+type="email"
+required
+placeholder="Your email"
+>
+
+<label>Password</label>
+
+<input
+id="loginPassword"
+type="password"
+required
+placeholder="Your password"
+>
+
+<button class="profile-primary" type="submit">
+Login
+</button>
+
+<p>
+New to Pixora?
+<button type="button" id="showSignup">Create Account</button>
+</p>
+
+</form>
+
+<p id="authMessage" role="status"></p>
+
+</dialog>
+
+
+<!-- PROFILE DIALOG -->
+
+<dialog id="profileDialog" class="profile-dialog">
+
+<button class="profile-close" id="profileClose">×</button>
+
+
+<div id="profileView">
+
+<h2>Your Profile</h2>
+
+
+<div class="profile-top">
+
+<div class="profile-avatar" id="profileAvatar">
+P
+</div>
+
+<div>
+
+<h2 id="profileUsername">username</h2>
+
+<p id="profileFullName" class="profile-muted">
+Full Name
+</p>
+
+</div>
+
+</div>
+
+
+<div class="profile-stats">
+
+<div>
+<strong id="profilePostCount">0</strong>
+<span>Posts</span>
+</div>
+
+<div>
+<strong>0</strong>
+<span>Followers</span>
+</div>
+
+<div>
+<strong>0</strong>
+<span>Following</span>
+</div>
+
+</div>
+
+
+<p id="profileBio">No bio added yet.</p>
+
+
+<div class="profile-actions">
+
+<button id="editProfileButton">
+Edit Profile
+</button>
+
+<button id="shareProfileButton">
+Share Profile
+</button>
+
+</div>
+
+
+<div class="profile-grid">
+
+<div>Posts</div>
+<div>Photos</div>
+<div>Videos</div>
+
+</div>
+
+<p class="profile-muted">
+Your published posts will appear here.
+</p>
+
+</div>
+
+
+<!-- EDIT PROFILE FORM -->
+
+<form id="profileForm" hidden>
+
+<h2>Edit Profile</h2>
+
+<label>Username</label>
+
+<input
+id="editUsername"
+required
+maxlength="30"
+>
+
+<label>Full Name</label>
+
+<input
+id="editFullName"
+required
+maxlength="60"
+>
+
+<label>Bio</label>
+
+<textarea
+id="editBio"
+maxlength="150"
+placeholder="Tell people about yourself...">
+</textarea>
+
+<button class="profile-primary" type="submit">
+Save Changes
+</button>
+
+<button
+type="button"
+class="profile-primary"
+id="cancelEdit"
+style="background:#393449">
+Cancel
+</button>
+
+<p id="profileMessage" role="status"></p>
+
+</form>
+
+</dialog>
+
+
+<!-- SUPABASE AND APP SCRIPT -->
+
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+
+<script src="app.js"></script>
+
+</body>
+</html>
