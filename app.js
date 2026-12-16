@@ -1,13 +1,17 @@
+// =====================================================
+// PIXORA - COMPLETE SOCIAL MEDIA APP
+// Login + Signup + Profile + Posts + Likes + Comments
+// =====================================================
 
-// =============================================
-// PIXORA - COMPLETE APP.JS
-// Supabase + Login + Signup + Profile System
-// =============================================
 
-// SUPABASE CONNECTION
-const SUPABASE_URL = "https://ynjhsuoucziyhdgrqqgj.supabase.co";
+// 1. SUPABASE CONNECTION
+// =====================================================
 
-const SUPABASE_PUBLISHABLE_KEY = "sb_publishable_R3guvSXHdMrk6uMtnOaP6A_TAzP9SlW";
+const SUPABASE_URL =
+  "https://ynjhsuoucziyhdgrqqgj.supabase.co";
+
+const SUPABASE_PUBLISHABLE_KEY =
+  "sb_publishable_R3guvSXHdMrk6uMtnOaP6A_TAzP9SlW";
 
 const supabaseClient = window.supabase.createClient(
   SUPABASE_URL,
@@ -16,35 +20,85 @@ const supabaseClient = window.supabase.createClient(
 
 window.pixoraSupabase = supabaseClient;
 
-console.log("Pixora Supabase connected successfully!");
+console.log("Pixora connected!");
 
-// =============================================
-// ELEMENTS
-// =============================================
+
+// 2. HTML ELEMENTS
+// =====================================================
+
+const $ = id => document.getElementById(id);
 
 const body = document.body;
-const dialog = document.getElementById("createDialog");
-const authDialog = document.getElementById("authDialog");
-const profileDialog = document.getElementById("profileDialog");
 
-const authMessage = document.getElementById("authMessage");
-const profileMessage = document.getElementById("profileMessage");
+const dialog = $("createDialog");
+const authDialog = $("authDialog");
+const profileDialog = $("profileDialog");
 
-const signupForm = document.getElementById("signupForm");
-const loginForm = document.getElementById("loginForm");
-const profileForm = document.getElementById("profileForm");
+const signupForm = $("signupForm");
+const loginForm = $("loginForm");
+const profileForm = $("profileForm");
+const postForm = $("postForm");
 
-const authStatus = document.getElementById("authStatus");
-const authOpen = document.getElementById("authOpen");
-const logoutButton = document.getElementById("logoutButton");
+const authMessage = $("authMessage");
+const profileMessage = $("profileMessage");
+
+const authStatus = $("authStatus");
+const authOpen = $("authOpen");
+const logoutButton = $("logoutButton");
+
+const photoInput = $("photo");
+const preview = $("preview");
+const captionInput = $("caption");
+
+const postsContainer = $("posts");
 
 let currentUser = null;
 let currentProfile = null;
-let imageUrl = "";
 
-// =============================================
-// THEME SYSTEM
-// =============================================
+let selectedPhoto = null;
+let previewURL = null;
+
+const STORAGE_BUCKET = "posts";
+const AVATAR_BUCKET = "avatars";
+const MAX_PHOTO_SIZE = 5 * 1024 * 1024;
+
+
+// 3. HELPER FUNCTIONS
+// =====================================================
+
+function formatPostDate(value) {
+  const date = new Date(value);
+
+  if (Number.isNaN(date.getTime())) {
+    return "Recently";
+  }
+
+  return date.toLocaleString("en-IN", {
+    dateStyle: "medium",
+    timeStyle: "short"
+  });
+}
+
+function createElement(tag, className, text) {
+  const element = document.createElement(tag);
+
+  if (className) element.className = className;
+  if (text !== undefined) element.textContent = text;
+
+  return element;
+}
+
+function showAuthMessage(message) {
+  if (authMessage) authMessage.textContent = message;
+}
+
+function showProfileMessage(message) {
+  if (profileMessage) profileMessage.textContent = message;
+}
+
+
+// 4. THEME
+// =====================================================
 
 function toggleTheme() {
   body.classList.toggle("light");
@@ -59,214 +113,109 @@ if (localStorage.getItem("pixora-theme") === "light") {
   body.classList.add("light");
 }
 
-document.getElementById("themeToggle").onclick = toggleTheme;
-document.getElementById("mobileTheme").onclick = toggleTheme;
-
-// =============================================
-// CREATE POST DIALOG
-// =============================================
-
-function openCreateDialog() {
-  dialog.showModal();
+if ($("themeToggle")) {
+  $("themeToggle").onclick = toggleTheme;
 }
 
-document.getElementById("openCreate").onclick = openCreateDialog;
-document.getElementById("topCreate").onclick = openCreateDialog;
+if ($("mobileTheme")) {
+  $("mobileTheme").onclick = toggleTheme;
+}
 
-document.querySelector("#createDialog .dialog-head button").onclick = () => {
-  dialog.close();
-};
 
-// =============================================
-// LIKE POSTS
-// =============================================
-
-document.querySelectorAll(".like").forEach(button => {
-  button.onclick = () => {
-    const liked = button.textContent === "♡";
-
-    button.textContent = liked ? "♥" : "♡";
-    button.style.color = liked ? "#ff648b" : "var(--text)";
-
-    const count = button.closest(".post").querySelector(".count");
-
-    const number = Number(
-      count.textContent.replace(/[^0-9]/g, "")
-    );
-
-    count.textContent =
-      (number + (liked ? 1 : -1)).toLocaleString() + " likes";
-  };
-});
-
-// =============================================
-// SAVE POSTS
-// =============================================
-
-document.querySelectorAll(".save").forEach(button => {
-  button.onclick = () => {
-    button.textContent =
-      button.textContent === "♧" ? "▣" : "♧";
-
-    button.style.color = "var(--accent)";
-  };
-});
-
-// =============================================
-// CREATE POST PREVIEW
-// =============================================
-
-document.getElementById("photo").onchange = event => {
-  const file = event.target.files[0];
-
-  if (!file) return;
-
-  imageUrl = URL.createObjectURL(file);
-
-  const preview = document.getElementById("preview");
-
-  preview.src = imageUrl;
-  preview.hidden = false;
-};
-
-document.getElementById("postForm").onsubmit = event => {
-  event.preventDefault();
-
-  if (!imageUrl) {
-    alert("Please choose a photo first.");
-    return;
-  }
-
-  const caption = document.getElementById("caption").value;
-  const username = currentProfile?.username || "your.name";
-
-  const card = document.createElement("article");
-  card.className = "post";
-
-  const user = document.createElement("div");
-  user.className = "user";
-
-  const avatar = document.createElement("i");
-  avatar.textContent = username.charAt(0).toUpperCase();
-
-  const userInfo = document.createElement("div");
-
-  const userName = document.createElement("b");
-  userName.textContent = username;
-
-  const time = document.createElement("small");
-  time.textContent = "Just now · Pixora";
-
-  userInfo.append(userName, time);
-  user.append(avatar, userInfo);
-
-  const image = document.createElement("img");
-  image.className = "post-img";
-  image.src = imageUrl;
-  image.alt = "Your post";
-
-  const actions = document.createElement("div");
-  actions.className = "actions";
-
-  const like = document.createElement("button");
-  like.className = "like";
-  like.textContent = "♡";
-
-  const comment = document.createElement("button");
-  comment.textContent = "▢";
-
-  const share = document.createElement("button");
-  share.textContent = "➤";
-
-  const save = document.createElement("button");
-  save.className = "save";
-  save.textContent = "♧";
-
-  actions.append(like, comment, share, save);
-
-  const countLine = document.createElement("p");
-  const count = document.createElement("b");
-  count.className = "count";
-  count.textContent = "0 likes";
-  countLine.append(count);
-
-  const captionLine = document.createElement("p");
-  const captionUser = document.createElement("b");
-  captionUser.textContent = username;
-
-  captionLine.append(
-    captionUser,
-    document.createTextNode(" " + caption)
-  );
-
-  card.append(user, image, actions, countLine, captionLine);
-
-  document.getElementById("posts").prepend(card);
-
-  like.onclick = () => {
-    const liked = like.textContent === "♡";
-
-    like.textContent = liked ? "♥" : "♡";
-    like.style.color = liked ? "#ff648b" : "var(--text)";
-    count.textContent = liked ? "1 like" : "0 likes";
-  };
-
-  save.onclick = () => {
-    save.textContent = save.textContent === "♧" ? "▣" : "♧";
-    save.style.color = "var(--accent)";
-  };
-
-  dialog.close();
-  event.target.reset();
-
-  document.getElementById("preview").hidden = true;
-  imageUrl = "";
-};
-
-// =============================================
-// SIGNUP AND LOGIN SCREEN
-// =============================================
+// 5. LOGIN / SIGNUP SCREEN
+// =====================================================
 
 function showSignup() {
-  signupForm.hidden = false;
-  loginForm.hidden = true;
+  if (signupForm) signupForm.hidden = false;
+  if (loginForm) loginForm.hidden = true;
 
-  document.getElementById("authHeading").textContent =
-    "Create your account";
+  if ($("authHeading")) {
+    $("authHeading").textContent = "Create your account";
+  }
 
-  authMessage.textContent = "";
+  showAuthMessage("");
 }
 
 function showLogin() {
-  signupForm.hidden = true;
-  loginForm.hidden = false;
+  if (signupForm) signupForm.hidden = true;
+  if (loginForm) loginForm.hidden = false;
 
-  document.getElementById("authHeading").textContent =
-    "Welcome back to Pixora";
+  if ($("authHeading")) {
+    $("authHeading").textContent = "Welcome back to Pixora";
+  }
 
-  authMessage.textContent = "";
+  showAuthMessage("");
 }
 
-authOpen.onclick = () => {
-  if (currentUser) return;
+if (authOpen) {
+  authOpen.onclick = () => {
+    if (currentUser) return;
 
-  showSignup();
-  authDialog.showModal();
-};
+    showSignup();
+    authDialog.showModal();
+  };
+}
 
-document.getElementById("authClose").onclick = () => {
-  authDialog.close();
-};
+if ($("authClose")) {
+  $("authClose").onclick = () => authDialog.close();
+}
 
-document.getElementById("showLogin").onclick = showLogin;
-document.getElementById("showSignup").onclick = showSignup;
+if ($("showLogin")) {
+  $("showLogin").onclick = showLogin;
+}
 
-// =============================================
-// PROFILE DATABASE FUNCTIONS
-// =============================================
+if ($("showSignup")) {
+  $("showSignup").onclick = showSignup;
+}
+
+if ($("mobileAuth")) {
+  $("mobileAuth").onclick = () => {
+    if (!currentUser) {
+      showSignup();
+      authDialog.showModal();
+    }
+  };
+}
+
+
+// 6. AUTH SCREEN UPDATE
+// =====================================================
+
+function updateAuthScreen(user) {
+  currentUser = user || null;
+
+  if (currentUser) {
+    if (authStatus) {
+      authStatus.textContent = "Logged in: " + currentUser.email;
+    }
+
+    if (authOpen) authOpen.hidden = true;
+    if (logoutButton) logoutButton.hidden = false;
+
+    if ($("mobileAuth")) {
+      $("mobileAuth").textContent = "Account";
+    }
+
+  } else {
+    if (authStatus) authStatus.textContent = "Not logged in";
+
+    if (authOpen) authOpen.hidden = false;
+    if (logoutButton) logoutButton.hidden = true;
+
+    if ($("mobileAuth")) {
+      $("mobileAuth").textContent = "Login";
+    }
+
+    currentProfile = null;
+  }
+}
+
+
+// 7. USER PROFILE
+// =====================================================
 
 async function saveUserProfile(user) {
-  const { data: existingProfile, error: readError } =
+  const { data: existing, error: readError } =
     await supabaseClient
       .from("profiles")
       .select("id")
@@ -274,14 +223,11 @@ async function saveUserProfile(user) {
       .maybeSingle();
 
   if (readError) {
-    console.error("Profile check error:", readError.message);
+    console.error("Profile check:", readError.message);
     return false;
   }
 
-  // Existing profile ko overwrite nahi karna.
-  if (existingProfile) {
-    return true;
-  }
+  if (existing) return true;
 
   const { error } = await supabaseClient
     .from("profiles")
@@ -292,47 +238,45 @@ async function saveUserProfile(user) {
     });
 
   if (error) {
-    console.error("Profile creation error:", error.message);
+    console.error("Profile creation:", error.message);
     return false;
   }
 
-  console.log("New Pixora profile saved!");
   return true;
 }
 
-// LOAD USER PROFILE
+
 async function loadUserProfile() {
   if (!currentUser) return;
 
   const { data, error } = await supabaseClient
     .from("profiles")
-    .select("id, username, full_name, bio, avatar_url, created_at")
+    .select("id, username, full_name, bio, avatar_url")
     .eq("id", currentUser.id)
     .maybeSingle();
 
   if (error) {
-    console.error("Profile loading error:", error.message);
+    console.error("Profile loading:", error.message);
     return;
   }
 
   if (!data) {
     const saved = await saveUserProfile(currentUser);
-
     if (!saved) return;
 
-    const { data: newProfile, error: retryError } =
+    const { data: newData, error: retryError } =
       await supabaseClient
         .from("profiles")
-        .select("id, username, full_name, bio, avatar_url, created_at")
+        .select("id, username, full_name, bio, avatar_url")
         .eq("id", currentUser.id)
         .maybeSingle();
 
     if (retryError) {
-      console.error("Profile reload error:", retryError.message);
+      console.error("Profile reload:", retryError.message);
       return;
     }
 
-    currentProfile = newProfile;
+    currentProfile = newData;
   } else {
     currentProfile = data;
   }
@@ -340,139 +284,26 @@ async function loadUserProfile() {
   renderProfile();
 }
 
-// =============================================
-// SIGN UP
-// =============================================
 
-signupForm.onsubmit = async event => {
-  event.preventDefault();
+function setAvatarContent(container, imageUrl, fallbackText) {
+  if (!container) return;
 
-  const username = document.getElementById("signupUsername").value.trim();
-  const fullName = document.getElementById("signupFullName").value.trim();
-  const email = document.getElementById("signupEmail").value.trim();
-  const password = document.getElementById("signupPassword").value;
+  container.replaceChildren();
 
-  if (!/^[a-zA-Z0-9_]{3,30}$/.test(username)) {
-    authMessage.textContent =
-      "Username must be 3-30 characters using letters, numbers or underscores.";
-    return;
-  }
-
-  const button = signupForm.querySelector("button[type='submit']");
-
-  button.disabled = true;
-  button.textContent = "Creating account...";
-  authMessage.textContent = "Please wait...";
-
-  try {
-    const { data, error } = await supabaseClient.auth.signUp({
-      email,
-      password,
-      options: {
-        data: {
-          username,
-          full_name: fullName
-        }
-      }
-    });
-
-    if (error) throw error;
-
-    if (data.session && data.user) {
-      currentUser = data.user;
-
-      await saveUserProfile(data.user);
-      await loadUserProfile();
-      await updateAuthScreen(data.user);
-
-      signupForm.reset();
-      authDialog.close();
-
-      alert("Welcome to Pixora!");
-
-    } else {
-      authMessage.textContent =
-        "Account created! Please check your email and confirm your account. Then log in.";
-    }
-
-  } catch (error) {
-    authMessage.textContent = error.message;
-  } finally {
-    button.disabled = false;
-    button.textContent = "Create Account";
-  }
-};
-
-// =============================================
-// LOGIN
-// =============================================
-
-loginForm.onsubmit = async event => {
-  event.preventDefault();
-
-  const email = document.getElementById("loginEmail").value.trim();
-  const password = document.getElementById("loginPassword").value;
-
-  const button = loginForm.querySelector("button[type='submit']");
-
-  button.disabled = true;
-  button.textContent = "Logging in...";
-  authMessage.textContent = "Please wait...";
-
-  try {
-    const { data, error } =
-      await supabaseClient.auth.signInWithPassword({
-        email,
-        password
-      });
-
-    if (error) throw error;
-
-    currentUser = data.user;
-
-    await saveUserProfile(data.user);
-    await loadUserProfile();
-    await updateAuthScreen(data.user);
-
-    loginForm.reset();
-    authDialog.close();
-
-    alert("Welcome back to Pixora!");
-
-  } catch (error) {
-    authMessage.textContent = error.message;
-  } finally {
-    button.disabled = false;
-    button.textContent = "Login";
-  }
-};
-
-// =============================================
-// UPDATE LOGIN DISPLAY
-// =============================================
-
-async function updateAuthScreen(user) {
-  currentUser = user || null;
-
-  if (currentUser) {
-    authStatus.textContent = "Logged in: " + currentUser.email;
-
-    authOpen.hidden = true;
-    logoutButton.hidden = false;
-
+  if (imageUrl) {
+    const image = document.createElement("img");
+    image.src = imageUrl;
+    image.alt = "Profile picture";
+    image.loading = "lazy";
+    image.style.width = "100%";
+    image.style.height = "100%";
+    image.style.objectFit = "cover";
+    image.style.borderRadius = "50%";
+    container.appendChild(image);
   } else {
-    authStatus.textContent = "Not logged in";
-
-    authOpen.hidden = false;
-    logoutButton.hidden = true;
-
-    currentProfile = null;
+    container.textContent = fallbackText || "P";
   }
 }
-
-// =============================================
-// PROFILE PAGE
-// =============================================
 
 function renderProfile() {
   if (!currentProfile) return;
@@ -480,174 +311,1243 @@ function renderProfile() {
   const username = currentProfile.username || "username";
   const fullName = currentProfile.full_name || "";
   const bio = currentProfile.bio || "";
+  const avatarUrl = currentProfile.avatar_url || "";
+  const initial = (fullName || username).charAt(0).toUpperCase();
 
-  document.getElementById("profileUsername").textContent = username;
-  document.getElementById("profileFullName").textContent = fullName;
+  if ($("profileUsername")) $("profileUsername").textContent = username;
+  if ($("profileFullName")) $("profileFullName").textContent = fullName;
+  if ($("profileBio")) $("profileBio").textContent = bio || "No bio added yet.";
 
-  document.getElementById("profileBio").textContent =
-    bio || "No bio added yet.";
+  // Profile popup avatar.
+  setAvatarContent($("profileAvatar"), avatarUrl, initial);
 
-  document.getElementById("profileAvatar").textContent =
-    (fullName || username).charAt(0).toUpperCase();
+  // Right-side Your Profile card avatar and username.
+  const suggestionLink = $("suggestionProfile") || $("suggestionProfileLink");
+  const suggestionUser = suggestionLink?.closest(".user");
+  const suggestionAvatar = suggestionUser?.querySelector("i");
+  const suggestionName = suggestionUser?.querySelector("b");
+  setAvatarContent(suggestionAvatar, avatarUrl, initial);
+  if (suggestionName) suggestionName.textContent = username;
 
-  document.getElementById("editUsername").value = username;
-  document.getElementById("editFullName").value = fullName;
-  document.getElementById("editBio").value = bio;
-
-  document.getElementById("suggestionProfile").textContent = username;
+  if ($("editUsername")) $("editUsername").value = username;
+  if ($("editFullName")) $("editFullName").value = fullName;
+  if ($("editBio")) $("editBio").value = bio;
 }
 
-// OPEN PROFILE
+
+// 7A. PROFILE PICTURE UPLOAD
+// =====================================================
+
+const avatarInput = $("avatarInput");
+const avatarPreview = $("avatarPreview");
+const uploadAvatarButton = $("uploadAvatarButton");
+const avatarMessage = $("avatarMessage");
+let selectedAvatarFile = null;
+let avatarPreviewURL = null;
+
+if (avatarInput) {
+  avatarInput.onchange = () => {
+    const file = avatarInput.files?.[0];
+    if (!file) return;
+
+    if (!file.type.startsWith("image/")) {
+      if (avatarMessage) avatarMessage.textContent = "Please select an image file.";
+      avatarInput.value = "";
+      return;
+    }
+
+    if (file.size > MAX_PHOTO_SIZE) {
+      if (avatarMessage) avatarMessage.textContent = "Profile picture must be smaller than 5 MB.";
+      avatarInput.value = "";
+      return;
+    }
+
+    selectedAvatarFile = file;
+    if (avatarPreviewURL) URL.revokeObjectURL(avatarPreviewURL);
+    avatarPreviewURL = URL.createObjectURL(file);
+
+    if (avatarPreview) {
+      avatarPreview.src = avatarPreviewURL;
+      avatarPreview.hidden = false;
+    }
+    if (avatarMessage) avatarMessage.textContent = "Ready to upload.";
+  };
+}
+
+if (uploadAvatarButton) {
+  uploadAvatarButton.onclick = async () => {
+    if (!currentUser) {
+      if (avatarMessage) avatarMessage.textContent = "Please log in first.";
+      return;
+    }
+
+    if (!selectedAvatarFile) {
+      if (avatarMessage) avatarMessage.textContent = "Choose a photo first.";
+      return;
+    }
+
+    uploadAvatarButton.disabled = true;
+    uploadAvatarButton.textContent = "Uploading...";
+    if (avatarMessage) avatarMessage.textContent = "Uploading profile picture...";
+
+    try {
+      const extension = selectedAvatarFile.name.split(".").pop().toLowerCase();
+      const safeExtension = /^[a-z0-9]+$/.test(extension) ? extension : "jpg";
+      const filePath = `${currentUser.id}/${Date.now()}-${Math.random().toString(36).slice(2)}.${safeExtension}`;
+
+      const { data: uploadData, error: uploadError } = await supabaseClient.storage
+        .from(AVATAR_BUCKET)
+        .upload(filePath, selectedAvatarFile, {
+          cacheControl: "3600",
+          upsert: false,
+          contentType: selectedAvatarFile.type
+        });
+
+      if (uploadError) throw uploadError;
+
+      const { data: publicData } = supabaseClient.storage
+        .from(AVATAR_BUCKET)
+        .getPublicUrl(uploadData.path);
+
+      const { data: updatedProfile, error: updateError } = await supabaseClient
+        .from("profiles")
+        .update({ avatar_url: publicData.publicUrl })
+        .eq("id", currentUser.id)
+        .select("id, username, full_name, bio, avatar_url")
+        .single();
+
+      if (updateError) throw updateError;
+
+      currentProfile = updatedProfile;
+      renderProfile();
+      await loadPosts();
+
+      selectedAvatarFile = null;
+      avatarInput.value = "";
+      if (avatarPreview) {
+        avatarPreview.removeAttribute("src");
+        avatarPreview.hidden = true;
+      }
+      if (avatarPreviewURL) {
+        URL.revokeObjectURL(avatarPreviewURL);
+        avatarPreviewURL = null;
+      }
+      if (avatarMessage) avatarMessage.textContent = "Profile picture updated successfully!";
+
+    } catch (error) {
+      console.error("Avatar upload error:", error);
+      if (avatarMessage) avatarMessage.textContent = "Upload failed: " + error.message;
+
+    } finally {
+      uploadAvatarButton.disabled = false;
+      uploadAvatarButton.textContent = "Upload Profile Picture";
+    }
+  };
+}
+// 8. OPEN PROFILE
+// =====================================================
+
 async function openProfile() {
   if (!currentUser) {
     showLogin();
     authDialog.showModal();
-    authMessage.textContent = "Please log in to view your profile.";
+    showAuthMessage("Please log in to view your profile.");
     return;
   }
 
   await loadUserProfile();
 
-  document.getElementById("profileView").hidden = false;
-  profileForm.hidden = true;
+  if ($("profileView")) $("profileView").hidden = false;
+  if (profileForm) profileForm.hidden = true;
 
   profileDialog.showModal();
 }
 
-document.getElementById("profileNav").onclick = openProfile;
-document.getElementById("suggestionProfile").onclick = openProfile;
+if ($("profileNav")) {
+  $("profileNav").onclick = openProfile;
+}
 
-document.getElementById("profileClose").onclick = () => {
-  profileDialog.close();
-};
+if ($("mobileProfile")) {
+  $("mobileProfile").onclick = openProfile;
+}
 
-// =============================================
-// EDIT PROFILE
-// =============================================
+if ($("suggestionProfileLink")) {
+  $("suggestionProfileLink").onclick = event => {
+    event.preventDefault();
+    openProfile();
+  };
+}
 
-document.getElementById("editProfileButton").onclick = () => {
-  if (!currentProfile) return;
+if ($("suggestionProfile")) {
+  $("suggestionProfile").onclick = event => {
+    event.preventDefault();
+    openProfile();
+  };
+}
 
-  document.getElementById("profileView").hidden = true;
-  profileForm.hidden = false;
+if ($("profileClose")) {
+  $("profileClose").onclick = () => profileDialog.close();
+}
 
-  profileMessage.textContent = "";
-};
 
-document.getElementById("cancelEdit").onclick = () => {
-  profileForm.hidden = true;
-  document.getElementById("profileView").hidden = false;
+// 9. EDIT PROFILE
+// =====================================================
 
-  renderProfile();
-};
+if ($("editProfileButton")) {
+  $("editProfileButton").onclick = () => {
+    if (!currentProfile) return;
 
-// SAVE PROFILE CHANGES
-profileForm.onsubmit = async event => {
-  event.preventDefault();
+    $("profileView").hidden = true;
+    profileForm.hidden = false;
 
-  if (!currentUser) return;
+    showProfileMessage("");
+  };
+}
 
-  const username = document.getElementById("editUsername").value.trim();
-  const fullName = document.getElementById("editFullName").value.trim();
-  const bio = document.getElementById("editBio").value.trim();
+if ($("cancelEdit")) {
+  $("cancelEdit").onclick = () => {
+    profileForm.hidden = true;
+    $("profileView").hidden = false;
 
-  if (!/^[a-zA-Z0-9_]{3,30}$/.test(username)) {
-    profileMessage.textContent =
-      "Username must be 3-30 characters using letters, numbers or underscores.";
+    renderProfile();
+  };
+}
+
+if (profileForm) {
+  profileForm.onsubmit = async event => {
+    event.preventDefault();
+
+    if (!currentUser) return;
+
+    const username = $("editUsername").value.trim();
+    const fullName = $("editFullName").value.trim();
+    const bio = $("editBio").value.trim();
+
+    if (!/^[a-zA-Z0-9_]{3,30}$/.test(username)) {
+      showProfileMessage(
+        "Username must be 3-30 characters: letters, numbers or underscores."
+      );
+      return;
+    }
+
+    const button = profileForm.querySelector(
+      "button[type='submit']"
+    );
+
+    button.disabled = true;
+    button.textContent = "Saving...";
+
+    try {
+      const { data, error } = await supabaseClient
+        .from("profiles")
+        .update({
+          username,
+          full_name: fullName,
+          bio
+        })
+        .eq("id", currentUser.id)
+        .select()
+        .single();
+
+      if (error) throw error;
+
+      currentProfile = data;
+      renderProfile();
+
+      profileForm.hidden = true;
+      $("profileView").hidden = false;
+
+      showProfileMessage("Profile updated successfully!");
+
+    } catch (error) {
+      showProfileMessage(error.message);
+
+    } finally {
+      button.disabled = false;
+      button.textContent = "Save Changes";
+    }
+  };
+}
+
+
+// 10. SHARE PROFILE
+// =====================================================
+
+if ($("shareProfileButton")) {
+  $("shareProfileButton").onclick = async () => {
+    if (!currentProfile) return;
+
+    const link =
+      window.location.origin +
+      window.location.pathname +
+      "?profile=" +
+      encodeURIComponent(currentProfile.username);
+
+    try {
+      if (navigator.share) {
+        await navigator.share({
+          title: "My Pixora Profile",
+          url: link
+        });
+      } else {
+        await navigator.clipboard.writeText(link);
+        alert("Profile link copied!");
+      }
+    } catch (error) {
+      if (error.name !== "AbortError") {
+        console.error(error);
+      }
+    }
+  };
+}
+
+
+// 11. CREATE POST DIALOG
+// =====================================================
+
+function openCreateDialog() {
+  if (!currentUser) {
+    showLogin();
+    authDialog.showModal();
+
+    showAuthMessage("Please log in to create a post.");
     return;
   }
 
-  const button = profileForm.querySelector("button[type='submit']");
+  dialog.showModal();
+}
 
-  button.disabled = true;
-  button.textContent = "Saving...";
+["openCreate", "topCreate", "mobileCreate"].forEach(id => {
+  if ($(id)) $(id).onclick = openCreateDialog;
+});
+
+if (dialog) {
+  const closeButton =
+    document.querySelector("#createDialog .dialog-head button");
+
+  if (closeButton) {
+    closeButton.onclick = () => dialog.close();
+  }
+}
+
+
+// 12. PHOTO PREVIEW
+// =====================================================
+
+if (photoInput) {
+  photoInput.onchange = event => {
+    const file = event.target.files[0];
+
+    if (!file) return;
+
+    if (!file.type.startsWith("image/")) {
+      alert("Please select an image.");
+      photoInput.value = "";
+      return;
+    }
+
+    if (file.size > MAX_PHOTO_SIZE) {
+      alert("Photo must be smaller than 5 MB.");
+      photoInput.value = "";
+      return;
+    }
+
+    selectedPhoto = file;
+
+    if (previewURL) URL.revokeObjectURL(previewURL);
+
+    previewURL = URL.createObjectURL(file);
+
+    preview.src = previewURL;
+    preview.hidden = false;
+  };
+}
+
+
+// 13. UPLOAD PHOTO
+// =====================================================
+
+async function uploadPostPhoto(file) {
+  const extension = file.name.split(".").pop().toLowerCase();
+
+  const safeExtension = /^[a-z0-9]+$/.test(extension)
+    ? extension
+    : "jpg";
+
+  const fileName =
+    currentUser.id +
+    "/" +
+    Date.now() +
+    "-" +
+    Math.random().toString(36).slice(2) +
+    "." +
+    safeExtension;
+
+  const { data, error } = await supabaseClient.storage
+    .from(STORAGE_BUCKET)
+    .upload(fileName, file, {
+      cacheControl: "3600",
+      upsert: false,
+      contentType: file.type
+    });
+
+  if (error) throw error;
+
+  const { data: publicData } = supabaseClient.storage
+    .from(STORAGE_BUCKET)
+    .getPublicUrl(data.path);
+
+  return publicData.publicUrl;
+}
+
+
+// 14. PUBLISH POST
+// =====================================================
+
+if (postForm) {
+  postForm.onsubmit = async event => {
+    event.preventDefault();
+
+    if (!currentUser) {
+      alert("Please log in first.");
+      return;
+    }
+
+    if (!selectedPhoto) {
+      alert("Please choose a photo.");
+      return;
+    }
+
+    const button = postForm.querySelector(
+      "button[type='submit']"
+    );
+
+    button.disabled = true;
+    button.textContent = "Publishing...";
+
+    try {
+      if (!currentProfile) await loadUserProfile();
+
+      const publicImageUrl =
+        await uploadPostPhoto(selectedPhoto);
+
+      const { error } = await supabaseClient
+        .from("posts")
+        .insert({
+          user_id: currentUser.id,
+          image_url: publicImageUrl,
+          caption: captionInput.value.trim()
+        });
+
+      if (error) throw error;
+
+      postForm.reset();
+      selectedPhoto = null;
+
+      if (previewURL) {
+        URL.revokeObjectURL(previewURL);
+        previewURL = null;
+      }
+
+      preview.removeAttribute("src");
+      preview.hidden = true;
+
+      dialog.close();
+
+      await loadPosts();
+
+      alert("Your post has been published!");
+
+    } catch (error) {
+      console.error("Publish error:", error);
+      alert("Could not publish your post: " + error.message);
+
+    } finally {
+      button.disabled = false;
+      button.textContent = "Publish Post";
+    }
+  };
+}
+
+
+// 15. COMMENT STYLES
+// =====================================================
+
+const commentStyles = document.createElement("style");
+
+commentStyles.textContent = `
+  .pixora-comments {
+    padding: 12px 14px 16px;
+    border-top: 1px solid var(--border, #333);
+  }
+
+  .pixora-comments-title {
+    font-weight: 700;
+    margin-bottom: 10px;
+  }
+
+  .pixora-comment-list {
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+    margin-bottom: 14px;
+  }
+
+  .pixora-comment {
+    display: flex;
+    align-items: flex-start;
+    justify-content: space-between;
+    gap: 10px;
+    font-size: 13px;
+  }
+
+  .pixora-comment-content {
+    flex: 1;
+    min-width: 0;
+    overflow-wrap: anywhere;
+  }
+
+  .pixora-comment-content small {
+    display: block;
+    opacity: .6;
+    margin-top: 3px;
+  }
+
+  .pixora-comment-delete {
+    border: 0;
+    background: transparent;
+    color: #ef6686;
+    cursor: pointer;
+    padding: 4px;
+  }
+
+  .pixora-comment-form {
+    display: flex;
+    gap: 8px;
+    align-items: center;
+  }
+
+  .pixora-comment-input {
+    flex: 1;
+    min-width: 0;
+    padding: 11px;
+    border: 1px solid var(--border, #555);
+    border-radius: 10px;
+    background: var(--panel, #17151f);
+    color: var(--text, white);
+    font: inherit;
+  }
+
+  .pixora-comment-submit {
+    padding: 10px 14px;
+    border: 0;
+    border-radius: 10px;
+    background: var(--accent, #a56af0);
+    color: white;
+    font-weight: 700;
+    cursor: pointer;
+  }
+
+  .pixora-comment-submit:disabled {
+    opacity: .5;
+    cursor: wait;
+  }
+
+  .pixora-comment-login {
+    opacity: .7;
+    font-size: 13px;
+    margin-top: 8px;
+  }
+`;
+
+document.head.appendChild(commentStyles);
+
+
+// 16. LOAD COMMENTS FOR A POST
+// =====================================================
+
+async function loadComments(postId, listElement) {
+  listElement.replaceChildren();
+
+  const loading = createElement("small", "", "Loading comments...");
+  listElement.appendChild(loading);
+
+  const { data: comments, error } = await supabaseClient
+    .from("post_comments")
+    .select("id, post_id, user_id, content, created_at")
+    .eq("post_id", postId)
+    .order("created_at", { ascending: true });
+
+  if (error) {
+    console.error("Comments loading error:", error.message);
+    listElement.replaceChildren(
+      createElement("small", "", "Could not load comments.")
+    );
+    return;
+  }
+
+  listElement.replaceChildren();
+
+  if (!comments || comments.length === 0) {
+    listElement.appendChild(
+      createElement("small", "", "No comments yet. Be the first!")
+    );
+    return;
+  }
+
+  const userIds = [...new Set(comments.map(item => item.user_id))];
+
+  const { data: profiles, error: profileError } =
+    await supabaseClient
+      .from("profiles")
+      .select("id, username")
+      .in("id", userIds);
+
+  if (profileError) {
+    console.warn("Comment profiles:", profileError.message);
+  }
+
+  const profileMap = new Map(
+    (profiles || []).map(profile => [
+      profile.id,
+      profile.username || "pixora_user"
+    ])
+  );
+
+  comments.forEach(comment => {
+    const row = createElement("div", "pixora-comment");
+    const content = createElement("div", "pixora-comment-content");
+
+    const username = profileMap.get(comment.user_id) || "pixora_user";
+
+    const name = createElement("b", "", username + " ");
+    const message = document.createTextNode(comment.content);
+
+    const date = createElement(
+      "small",
+      "",
+      formatPostDate(comment.created_at)
+    );
+
+    content.append(name, message, date);
+    row.appendChild(content);
+
+    if (currentUser && comment.user_id === currentUser.id) {
+      const deleteButton = createElement(
+        "button",
+        "pixora-comment-delete",
+        "Delete"
+      );
+
+      deleteButton.type = "button";
+
+      deleteButton.onclick = async () => {
+        if (!confirm("Delete this comment?")) return;
+
+        deleteButton.disabled = true;
+
+        const { error: deleteError } = await supabaseClient
+          .from("post_comments")
+          .delete()
+          .eq("id", comment.id)
+          .eq("user_id", currentUser.id);
+
+        if (deleteError) {
+          alert("Could not delete comment: " + deleteError.message);
+          deleteButton.disabled = false;
+          return;
+        }
+
+        await loadComments(postId, listElement);
+      };
+
+      row.appendChild(deleteButton);
+    }
+
+    listElement.appendChild(row);
+  });
+}
+
+
+// 17. ADD A COMMENT
+// =====================================================
+
+async function addComment(postId, input, submitButton, listElement) {
+  if (!currentUser) {
+    showLogin();
+    authDialog.showModal();
+    showAuthMessage("Please log in to comment.");
+    return;
+  }
+
+  const content = input.value.trim();
+
+  if (!content) {
+    input.focus();
+    return;
+  }
+
+  if (content.length > 1000) {
+    alert("Comment cannot exceed 1000 characters.");
+    return;
+  }
+
+  submitButton.disabled = true;
+  submitButton.textContent = "Posting...";
 
   try {
-    const { data, error } = await supabaseClient
-      .from("profiles")
-      .update({
-        username,
-        full_name: fullName,
-        bio
-      })
-      .eq("id", currentUser.id)
-      .select()
-      .single();
+    const { error } = await supabaseClient
+      .from("post_comments")
+      .insert({
+        post_id: postId,
+        user_id: currentUser.id,
+        content
+      });
 
     if (error) throw error;
 
-    currentProfile = data;
-    renderProfile();
-
-    profileForm.hidden = true;
-    document.getElementById("profileView").hidden = false;
-
-    alert("Your Pixora profile has been updated!");
+    input.value = "";
+    await loadComments(postId, listElement);
 
   } catch (error) {
-    profileMessage.textContent = error.message;
+    console.error("Comment publishing error:", error);
+    alert("Could not publish comment: " + error.message);
+
   } finally {
-    button.disabled = false;
-    button.textContent = "Save Changes";
+    submitButton.disabled = false;
+    submitButton.textContent = "Post";
   }
-};
+}
+// 18. CREATE POST CARD
+// =====================================================
 
-// =============================================
-// SHARE PROFILE
-// =============================================
+function createPostCard(post, profile = null, likeRows = []) {
+  const username = profile?.username || "pixora_user";
 
-document.getElementById("shareProfileButton").onclick = async () => {
-  if (!currentProfile) return;
+  const card = createElement("article", "post");
+  card.dataset.dbPost = post.id;
 
-  const shareLink =
-    window.location.origin +
-    window.location.pathname +
-    "?profile=" +
-    encodeURIComponent(currentProfile.username);
+  // USER HEADER
 
-  try {
-    if (navigator.share) {
-      await navigator.share({
-        title: "My Pixora Profile",
-        text: "Find me on Pixora",
-        url: shareLink
-      });
+  const user = createElement("div", "user");
 
-    } else if (navigator.clipboard) {
-      await navigator.clipboard.writeText(shareLink);
-      alert("Profile link copied!");
+  const avatar = createElement(
+    "i",
+    "",
+    username.charAt(0).toUpperCase()
+  );
 
-    } else {
-      alert(shareLink);
+  // Show profile picture in feed
+  setAvatarContent(avatar, profile?.avatar_url, username.charAt(0).toUpperCase());
+
+  const userInfo = document.createElement("div");
+
+  const userName = createElement("b", "", username);
+
+  const time = createElement(
+    "small",
+    "",
+    formatPostDate(post.created_at)
+  );
+
+  userInfo.append(userName, time);
+  user.append(avatar, userInfo);
+
+
+  // POST IMAGE
+
+  const image = document.createElement("img");
+
+  image.className = "post-img";
+  image.src = post.image_url;
+  image.alt = "Pixora post";
+  image.loading = "lazy";
+
+
+  // ACTIONS
+
+  const actions = createElement("div", "actions");
+
+
+  // LIKE
+
+  const like = createElement("button", "like");
+
+  like.type = "button";
+
+  let likeCount = likeRows.length;
+
+  const alreadyLiked = !!currentUser &&
+    likeRows.some(row => row.user_id === currentUser.id);
+
+  like.dataset.liked = String(alreadyLiked);
+
+  like.textContent = alreadyLiked ? "♥" : "♡";
+
+  like.style.color = alreadyLiked ? "#ff648b" : "var(--text)";
+
+
+  // COMMENT BUTTON
+
+  const commentButton = createElement("button", "", "▢");
+
+  commentButton.type = "button";
+  commentButton.setAttribute("aria-label", "Comments");
+
+
+  // SHARE
+
+  const share = createElement("button", "", "➤");
+
+  share.type = "button";
+
+  share.onclick = async () => {
+    try {
+      if (navigator.share) {
+        await navigator.share({
+          title: "Pixora Post",
+          text: post.caption || "Check this post on Pixora!",
+          url: post.image_url
+        });
+      } else {
+        await navigator.clipboard.writeText(post.image_url);
+        alert("Post link copied!");
+      }
+    } catch (error) {
+      if (error.name !== "AbortError") {
+        console.error(error);
+      }
+    }
+  };
+
+
+  // SAVE BUTTON
+
+  const save = createElement("button", "save", "♧");
+
+  save.type = "button";
+
+  save.onclick = () => {
+    save.textContent = save.textContent === "♧" ? "▣" : "♧";
+    save.style.color = "var(--accent)";
+  };
+
+
+  actions.append(like, commentButton, share, save);
+
+
+  // LIKE COUNT
+
+  const countLine = document.createElement("p");
+
+  const count = createElement(
+    "b",
+    "count",
+    `${likeCount.toLocaleString()} ${likeCount === 1 ? "like" : "likes"}`
+  );
+
+  countLine.appendChild(count);
+
+
+  // LIKE / UNLIKE DATABASE ACTION
+
+  like.onclick = async () => {
+    if (!currentUser) {
+      showLogin();
+      authDialog.showModal();
+
+      showAuthMessage("Please log in to like a post.");
+      return;
     }
 
-  } catch (error) {
-    if (error.name !== "AbortError") {
-      console.error("Share error:", error);
+    if (like.disabled) return;
+
+    const wasLiked = like.dataset.liked === "true";
+
+    like.disabled = true;
+
+    try {
+      if (wasLiked) {
+        const { error } = await supabaseClient
+          .from("post_likes")
+          .delete()
+          .eq("post_id", post.id)
+          .eq("user_id", currentUser.id);
+
+        if (error) throw error;
+
+        like.dataset.liked = "false";
+        like.textContent = "♡";
+        like.style.color = "var(--text)";
+
+        likeCount = Math.max(0, likeCount - 1);
+
+      } else {
+        const { error } = await supabaseClient
+          .from("post_likes")
+          .insert({
+            post_id: post.id,
+            user_id: currentUser.id
+          });
+
+        if (error) throw error;
+
+        like.dataset.liked = "true";
+        like.textContent = "♥";
+        like.style.color = "#ff648b";
+
+        likeCount += 1;
+      }
+
+      count.textContent =
+        `${likeCount.toLocaleString()} ${likeCount === 1 ? "like" : "likes"}`;
+
+    } catch (error) {
+      console.error("Like error:", error);
+      alert("Could not update like: " + error.message);
+
+    } finally {
+      like.disabled = false;
     }
+  };
+
+
+  // CAPTION
+
+  const captionLine = document.createElement("p");
+
+  const captionUser = createElement("b", "", username);
+
+  captionLine.append(
+    captionUser,
+    document.createTextNode(" " + (post.caption || ""))
+  );
+
+
+  // COMMENTS AREA
+
+  const commentsSection = createElement(
+    "section",
+    "pixora-comments"
+  );
+
+  const commentsTitle = createElement(
+    "div",
+    "pixora-comments-title",
+    "Comments"
+  );
+
+  const commentsList = createElement(
+    "div",
+    "pixora-comment-list"
+  );
+
+  const commentForm = createElement(
+    "form",
+    "pixora-comment-form"
+  );
+
+  const commentInput = createElement(
+    "input",
+    "pixora-comment-input"
+  );
+
+  commentInput.type = "text";
+  commentInput.placeholder = "Write a comment...";
+  commentInput.maxLength = 1000;
+  commentInput.setAttribute("aria-label", "Write a comment");
+
+  const commentSubmit = createElement(
+    "button",
+    "pixora-comment-submit",
+    "Post"
+  );
+
+  commentSubmit.type = "submit";
+
+  commentForm.append(commentInput, commentSubmit);
+
+  commentForm.onsubmit = event => {
+    event.preventDefault();
+
+    addComment(
+      post.id,
+      commentInput,
+      commentSubmit,
+      commentsList
+    );
+  };
+
+  if (!currentUser) {
+    const loginNote = createElement(
+      "div",
+      "pixora-comment-login",
+      "Log in to write a comment."
+    );
+
+    commentsSection.append(
+      commentsTitle,
+      commentsList,
+      loginNote
+    );
+  } else {
+    commentsSection.append(
+      commentsTitle,
+      commentsList,
+      commentForm
+    );
   }
-};
 
-// =============================================
-// LOGOUT
-// =============================================
+  commentsSection.hidden = true;
 
-logoutButton.onclick = async () => {
-  const { error } = await supabaseClient.auth.signOut();
+  commentButton.onclick = async () => {
+    commentsSection.hidden = !commentsSection.hidden;
+
+    if (!commentsSection.hidden) {
+      await loadComments(post.id, commentsList);
+    }
+  };
+
+  card.append(
+    user,
+    image,
+    actions,
+    countLine,
+    captionLine,
+    commentsSection
+  );
+
+  return card;
+}
+
+
+// 19. LOAD ALL POSTS, LIKES AND COMMENTS
+// =====================================================
+
+async function loadPosts() {
+  if (!postsContainer) return;
+
+  const { data: posts, error } = await supabaseClient
+    .from("posts")
+    .select("*")
+    .order("created_at", { ascending: false });
 
   if (error) {
-    alert(error.message);
+    console.error("Posts loading:", error.message);
     return;
   }
 
-  await updateAuthScreen(null);
+  postsContainer
+    .querySelectorAll("[data-db-post]")
+    .forEach(card => card.remove());
 
-  alert("You have logged out of Pixora.");
-};
+  if (!posts || posts.length === 0) {
+    console.log("No database posts yet.");
+    return;
+  }
 
-// =============================================
-// CHECK EXISTING SESSION
-// =============================================
+  const postIds = posts.map(post => post.id);
+
+  let allLikes = [];
+
+  const { data: likeData, error: likeError } =
+    await supabaseClient
+      .from("post_likes")
+      .select("post_id, user_id")
+      .in("post_id", postIds);
+
+  if (likeError) {
+    console.warn("Likes loading:", likeError.message);
+  } else {
+    allLikes = likeData || [];
+  }
+
+  const userIds = [
+    ...new Set(posts.map(post => post.user_id))
+  ];
+
+  let profiles = [];
+
+  if (userIds.length > 0) {
+    const { data, error: profileError } =
+      await supabaseClient
+        .from("profiles")
+        .select("id, username, full_name, avatar_url")
+        .in("id", userIds);
+
+    if (profileError) {
+      console.warn("Post profiles:", profileError.message);
+    } else {
+      profiles = data || [];
+    }
+  }
+
+  const profileMap = new Map(
+    profiles.map(profile => [profile.id, profile])
+  );
+
+  posts.forEach(post => {
+    const profile = profileMap.get(post.user_id) || null;
+
+    const postLikes = allLikes.filter(
+      row => row.post_id === post.id
+    );
+
+    const card = createPostCard(
+      post,
+      profile,
+      postLikes
+    );
+
+    postsContainer.appendChild(card);
+  });
+}
+
+
+// 20. SIGN UP
+// =====================================================
+
+if (signupForm) {
+  signupForm.onsubmit = async event => {
+    event.preventDefault();
+
+    const username = $("signupUsername").value.trim();
+    const fullName = $("signupFullName").value.trim();
+    const email = $("signupEmail").value.trim();
+    const password = $("signupPassword").value;
+
+    if (!/^[a-zA-Z0-9_]{3,30}$/.test(username)) {
+      showAuthMessage(
+        "Username must be 3-30 characters using letters, numbers or underscores."
+      );
+      return;
+    }
+
+    const button = signupForm.querySelector(
+      "button[type='submit']"
+    );
+
+    button.disabled = true;
+    button.textContent = "Creating account...";
+
+    try {
+      const { data, error } = await supabaseClient.auth.signUp({
+        email,
+        password,
+        options: {
+          data: {
+            username,
+            full_name: fullName
+          }
+        }
+      });
+
+      if (error) throw error;
+
+      if (data.session && data.user) {
+        currentUser = data.user;
+
+        await saveUserProfile(data.user);
+        await loadUserProfile();
+        updateAuthScreen(data.user);
+
+        signupForm.reset();
+        authDialog.close();
+
+        await loadPosts();
+
+        alert("Welcome to Pixora!");
+
+      } else {
+        showAuthMessage(
+          "Account created! Check your email to confirm your account, then log in."
+        );
+      }
+
+    } catch (error) {
+      showAuthMessage(error.message);
+
+    } finally {
+      button.disabled = false;
+      button.textContent = "Create Account";
+    }
+  };
+}
+
+
+// 21. LOGIN
+// =====================================================
+
+if (loginForm) {
+  loginForm.onsubmit = async event => {
+    event.preventDefault();
+
+    const email = $("loginEmail").value.trim();
+    const password = $("loginPassword").value;
+
+    const button = loginForm.querySelector(
+      "button[type='submit']"
+    );
+
+    button.disabled = true;
+    button.textContent = "Logging in...";
+
+    try {
+      const { data, error } =
+        await supabaseClient.auth.signInWithPassword({
+          email,
+          password
+        });
+
+      if (error) throw error;
+
+      currentUser = data.user;
+
+      await saveUserProfile(data.user);
+      await loadUserProfile();
+      updateAuthScreen(data.user);
+
+      loginForm.reset();
+      authDialog.close();
+
+      await loadPosts();
+
+      alert("Welcome back to Pixora!");
+
+    } catch (error) {
+      showAuthMessage(error.message);
+
+    } finally {
+      button.disabled = false;
+      button.textContent = "Login";
+    }
+  };
+}
+
+
+// 22. LOGOUT
+// =====================================================
+
+if (logoutButton) {
+  logoutButton.onclick = async () => {
+    const { error } = await supabaseClient.auth.signOut();
+
+    if (error) {
+      alert(error.message);
+      return;
+    }
+
+    updateAuthScreen(null);
+
+    await loadPosts();
+
+    alert("You have logged out.");
+  };
+}
+
+
+// 23. SESSION RESTORE
+// =====================================================
 
 async function checkLoginSession() {
   const { data, error } = await supabaseClient.auth.getSession();
@@ -659,18 +1559,64 @@ async function checkLoginSession() {
 
   const user = data.session?.user || null;
 
-  await updateAuthScreen(user);
+  updateAuthScreen(user);
 
   if (user) {
     await saveUserProfile(user);
     await loadUserProfile();
   }
+
+  await loadPosts();
 }
+
+
+// 24. SAMPLE POSTS - LOCAL DEMO LIKES
+// =====================================================
+
+document.querySelectorAll(
+  ".post:not([data-db-post]) .like"
+).forEach(button => {
+  button.onclick = () => {
+    const liked = button.textContent === "♡";
+
+    button.textContent = liked ? "♥" : "♡";
+
+    button.style.color = liked
+      ? "#ff648b"
+      : "var(--text)";
+
+    const count = button
+      .closest(".post")
+      .querySelector(".count");
+
+    if (count) {
+      const number = Number(
+        count.textContent.replace(/[^0-9]/g, "")
+      );
+
+      const next = Math.max(
+        0,
+        number + (liked ? 1 : -1)
+      );
+
+      count.textContent = next.toLocaleString() + " likes";
+    }
+  };
+});
+
+
+// 25. AUTH STATE LISTENER
+// =====================================================
+
+supabaseClient.auth.onAuthStateChange((event, session) => {
+  const user = session?.user || null;
+  updateAuthScreen(user);
+});
+
+
+// 26. START PIXORA
+// =====================================================
 
 checkLoginSession();
 
-// AUTH STATE LISTENER
-supabaseClient.auth.onAuthStateChange((event, session) => {
-  updateAuthScreen(session?.user || null);
-});
-
+console.log("Pixora is ready!");
