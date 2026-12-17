@@ -1,288 +1,19 @@
 
 <!DOCTYPE html>
 <html lang="en">
-
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <meta name="theme-color" content="#11101a">
-
-  <title>Pixora — Your World, Your Moments</title>
-
+  <meta name="theme-color" content="#ffffff">
+  <title>Pixora — Share Your World</title>
   <link rel="stylesheet" href="style.css">
-
-  <style>
-    /* PROFILE DIALOG */
-    .profile-dialog {
-      width: min(520px, 92vw);
-      max-height: 88vh;
-      overflow-y: auto;
-      border: 1px solid var(--line, #39364c);
-      border-radius: 20px;
-      padding: 25px;
-      background: var(--panel, #171724);
-      color: var(--text, white);
-    }
-
-    .profile-dialog::backdrop {
-      background: rgba(0,0,0,.78);
-    }
-
-    .profile-close {
-      float: right;
-      border: 0;
-      background: transparent;
-      color: inherit;
-      font-size: 26px;
-      cursor: pointer;
-    }
-
-    .profile-top {
-      display: flex;
-      align-items: center;
-      gap: 18px;
-      margin: 20px 0;
-    }
-
-    .profile-avatar {
-      width: 100px;
-      height: 100px;
-      flex-shrink: 0;
-      border-radius: 50%;
-      display: grid;
-      place-items: center;
-      overflow: hidden;
-      background: linear-gradient(135deg,#9265ef,#e06ac2);
-      color: white;
-      font-size: 34px;
-      font-weight: bold;
-    }
-
-    .profile-avatar img {
-      width: 100%;
-      height: 100%;
-      object-fit: cover;
-      border-radius: 50%;
-    }
-
-    .profile-stats {
-      display: grid;
-      grid-template-columns: repeat(3,1fr);
-      text-align: center;
-      gap: 8px;
-      margin: 22px 0;
-    }
-
-    .profile-stats strong {
-      display: block;
-      font-size: 21px;
-    }
-
-    .profile-stats span {
-      color: var(--muted, #aaa6bb);
-      font-size: 12px;
-    }
-
-    .profile-actions {
-      display: flex;
-      gap: 10px;
-      margin: 18px 0;
-    }
-
-    .profile-actions button {
-      flex: 1;
-      padding: 11px;
-      border: 0;
-      border-radius: 9px;
-      background: var(--panel2, #302b43);
-      color: inherit;
-      cursor: pointer;
-    }
-
-    .profile-dialog label {
-      display: block;
-      margin: 13px 0 6px;
-      font-size: 13px;
-    }
-
-    .profile-dialog input,
-    .profile-dialog textarea {
-      box-sizing: border-box;
-      width: 100%;
-      padding: 12px;
-      border: 1px solid var(--line, #4b465e);
-      border-radius: 9px;
-      background: var(--panel2, #242435);
-      color: inherit;
-      font: inherit;
-    }
-
-    .profile-dialog textarea {
-      min-height: 90px;
-      resize: vertical;
-    }
-
-    .profile-primary {
-      width: 100%;
-      padding: 12px;
-      margin-top: 14px;
-      border: 0;
-      border-radius: 9px;
-      color: white;
-      background: linear-gradient(100deg,#9165ed,#d45ebd);
-      font-weight: bold;
-      cursor: pointer;
-    }
-
-    .profile-grid {
-      display: grid;
-      grid-template-columns: repeat(3,1fr);
-      gap: 5px;
-      margin-top: 18px;
-    }
-
-    .profile-grid div {
-      aspect-ratio: 1;
-      border-radius: 7px;
-      background: var(--panel2, #252235);
-      display: grid;
-      place-items: center;
-      color: var(--muted, #aaa6bb);
-      font-size: 12px;
-    }
-
-    .profile-muted {
-      color: var(--muted, #aaa6bb);
-      font-size: 13px;
-    }
-
-    #profileMessage,
-    #avatarMessage {
-      font-size: 13px;
-      overflow-wrap: anywhere;
-    }
-
-    /* PROFILE PICTURE UPLOAD */
-    .avatar-upload-area {
-      margin: 18px 0;
-      padding: 14px;
-      border: 1px dashed var(--line, #555);
-      border-radius: 12px;
-    }
-
-    .avatar-upload-area input {
-      margin-top: 8px;
-    }
-
-    .avatar-upload-area button {
-      width: 100%;
-      padding: 11px;
-      margin-top: 10px;
-      border: 0;
-      border-radius: 9px;
-      background: linear-gradient(100deg,#9165ed,#d45ebd);
-      color: white;
-      font-weight: bold;
-      cursor: pointer;
-    }
-
-    #avatarPreview {
-      display: none;
-      width: 90px;
-      height: 90px;
-      object-fit: cover;
-      border-radius: 50%;
-      margin-top: 12px;
-    }
-
-    .mobile-header-actions {
-      display: flex;
-      align-items: center;
-      gap: 12px;
-    }
-
-    #mobileTheme,
-    #mobileAuth {
-      border: 0;
-      background: transparent;
-      color: var(--text);
-      padding: 8px;
-      cursor: pointer;
-    }
-
-    #mobileAuth {
-      font-size: 12px;
-      font-weight: bold;
-      background: var(--panel);
-      border: 1px solid var(--line);
-      border-radius: 20px;
-      padding: 9px 12px;
-    }
-
-    .mobile-bottom-nav {
-      display: none;
-    }
-
-    @media(max-width:650px) {
-      .mobile-bottom-nav {
-        display: flex;
-        position: fixed;
-        left: 0;
-        right: 0;
-        bottom: 0;
-        width: 100%;
-        min-height: 62px;
-        padding: 7px 8px calc(7px + env(safe-area-inset-bottom,0px));
-        justify-content: space-around;
-        align-items: center;
-        background: var(--panel);
-        border-top: 1px solid var(--line);
-        z-index: 100;
-      }
-
-      .mobile-bottom-nav button {
-        flex: 1;
-        min-width: 0;
-        border: 0;
-        background: transparent;
-        color: var(--muted);
-        display: flex;
-        flex-direction: column;
-        align-items: center;
-        justify-content: center;
-        gap: 3px;
-        font-size: 10px;
-        padding: 5px 2px;
-        cursor: pointer;
-      }
-
-      .mobile-bottom-nav button span {
-        font-size: 22px;
-        line-height: 1;
-      }
-
-      .mobile-bottom-nav button.active {
-        color: var(--accent);
-        font-weight: bold;
-      }
-
-      .mobile-bottom-nav button:disabled {
-        opacity: .45;
-        cursor: not-allowed;
-      }
-    }
-  </style>
 </head>
 
 <body>
 
   <!-- DESKTOP SIDEBAR -->
-
   <aside class="sidebar">
-
-    <a class="brand" href="index.html">
-      ✦ pixora<span>.</span>
-    </a>
+    <a class="brand" href="index.html">✦ pixora<span>.</span></a>
 
     <div class="sidebar-label">MENU</div>
 
@@ -290,23 +21,18 @@
       <button class="active" type="button">
         <span>⌂</span> Home
       </button>
-
       <button type="button">
         <span>⌕</span> Explore
       </button>
-
       <button type="button">
         <span>▷</span> Reels
       </button>
-
       <button type="button">
         <span>✉</span> Messages
       </button>
-
       <button type="button">
         <span>♡</span> Notifications
       </button>
-
       <button type="button" id="profileNav">
         <span>◉</span> Profile
       </button>
@@ -319,20 +45,16 @@
     </div>
 
     <div class="sidebar-bottom">
-
       <button class="theme" id="themeToggle" type="button">
         ◐ Switch theme
       </button>
 
       <div class="sidebar-account">
-
         <div class="account-avatar">P</div>
-
         <div class="account-info">
           <b>Welcome to Pixora</b>
           <small id="authStatus">Not logged in</small>
         </div>
-
       </div>
 
       <button class="account-login" id="authOpen" type="button">
@@ -342,89 +64,56 @@
       <button class="theme" id="logoutButton" type="button" hidden>
         Logout
       </button>
-
     </div>
-
   </aside>
 
 
   <!-- MAIN AREA -->
-
   <main class="main-area">
 
     <!-- MOBILE HEADER -->
-
     <header class="mobile-header">
-
       <a class="brand" href="index.html">
         ✦ pixora<span>.</span>
       </a>
 
       <div class="mobile-header-actions">
-
         <button id="mobileTheme" type="button">◐</button>
-
         <button id="mobileAuth" type="button">Login</button>
-
       </div>
-
     </header>
 
 
     <div class="page-layout">
 
-      <!-- FEED -->
-
+      <!-- MAIN FEED -->
       <section class="feed">
 
-        <!-- WELCOME BANNER -->
-
+        <!-- WELCOME -->
         <section class="welcome-banner">
-
           <div>
-
-            <small class="eyebrow">
-              YOUR WORLD. YOUR MOMENTS.
-            </small>
-
-            <h1>
-              Discover your <span>world.</span>
-            </h1>
-
-            <p>
-              Explore moments, connect with people and share your story.
-            </p>
-
+            <small class="eyebrow">YOUR WORLD. YOUR MOMENTS.</small>
+            <h1>Share your <span>world.</span></h1>
+            <p>Connect with people, explore moments and share your story.</p>
           </div>
 
-          <button
-            class="create banner-create"
-            id="topCreate"
-            type="button"
-          >
+          <button class="create banner-create" id="topCreate" type="button">
             ＋ Create
           </button>
-
         </section>
 
 
         <!-- STORIES -->
-
         <section class="stories">
-
           <div class="section-heading">
-
             <div>
               <h2>Stories</h2>
               <p>Moments from your community</p>
             </div>
-
             <span class="live-label">● LIVE</span>
-
           </div>
 
           <div class="story-row">
-
             <div class="story">
               <i>＋</i>
               <small>Your story</small>
@@ -449,53 +138,36 @@
               <i>K</i>
               <small>karan_</small>
             </div>
-
           </div>
-
         </section>
 
 
-        <!-- FEED TOOLBAR -->
-
+        <!-- FEED HEADER -->
         <div class="feed-toolbar">
-
           <div>
             <small class="eyebrow">YOUR COMMUNITY</small>
             <h2>Explore feed</h2>
           </div>
 
           <div class="feed-filter">
-
-            <button class="filter-active" type="button">
-              For you
-            </button>
-
-            <button type="button">
-              Following
-            </button>
-
+            <button class="filter-active" type="button">For you</button>
+            <button type="button">Following</button>
           </div>
-
         </div>
 
 
         <!-- POSTS -->
-
         <div id="posts">
 
+          <!-- SAMPLE POST 1 -->
           <article class="post">
-
             <div class="user">
-
               <i>A</i>
-
               <div>
                 <b>ananya.shah</b>
                 <small>2 hours ago · Goa, India</small>
               </div>
-
               <button class="post-menu" type="button">•••</button>
-
             </div>
 
             <img
@@ -512,30 +184,20 @@
             </div>
 
             <p><b class="count">1,284 likes</b></p>
-
-            <p>
-              <b>ananya.shah</b>
-              Somewhere between the sky and the sea. 🌴
-            </p>
-
+            <p><b>ananya.shah</b> Somewhere between the sky and the sea. 🌴</p>
             <small>View all 38 comments</small>
-
           </article>
 
 
+          <!-- SAMPLE POST 2 -->
           <article class="post">
-
             <div class="user">
-
               <i>R</i>
-
               <div>
                 <b>rahul.frames</b>
                 <small>5 hours ago · Mumbai</small>
               </div>
-
               <button class="post-menu" type="button">•••</button>
-
             </div>
 
             <img
@@ -552,412 +214,240 @@
             </div>
 
             <p><b class="count">892 likes</b></p>
-
-            <p>
-              <b>rahul.frames</b>
-              A little reminder to look up. ✨
-            </p>
-
+            <p><b>rahul.frames</b> A little reminder to look up. ✨</p>
             <small>View all 21 comments</small>
-
           </article>
 
         </div>
 
-        <p class="note">
-          ✦ Made with love by Pixora community.
-        </p>
-
+        <p class="note">✦ Made with love by Pixora community.</p>
       </section>
 
 
-      <!-- RIGHT DISCOVERY PANEL -->
-
+      <!-- RIGHT SIDEBAR -->
       <aside class="suggestions">
 
         <section class="discover-card">
-
           <small class="eyebrow">YOUR PROFILE</small>
 
           <div class="user">
-
             <i>Y</i>
-
             <div>
               <b id="suggestionProfile">your.name</b>
               <small>Your profile</small>
             </div>
-
             <a href="#" id="suggestionProfileLink">View</a>
-
           </div>
-
         </section>
 
 
         <section class="discover-card people-card">
-
           <div class="section-heading">
-
             <div>
               <h3>People to discover</h3>
               <p>Find your community</p>
             </div>
-
             <span>✦</span>
-
           </div>
 
           <div class="suggested-person">
-
             <div class="person-avatar avatar-one">S</div>
-
             <div>
               <b>sakshi.p</b>
               <small>Suggested for you</small>
             </div>
-
             <a href="#">Follow</a>
-
           </div>
 
           <div class="suggested-person">
-
             <div class="person-avatar avatar-two">V</div>
-
             <div>
               <b>varun_clicks</b>
               <small>Suggested for you</small>
             </div>
-
             <a href="#">Follow</a>
-
           </div>
 
           <div class="suggested-person">
-
             <div class="person-avatar avatar-three">N</div>
-
             <div>
               <b>neha_here</b>
               <small>Suggested for you</small>
             </div>
-
             <a href="#">Follow</a>
-
           </div>
-
         </section>
-
 
         <div class="discover-footer">
           About · Help · Privacy · Terms
           <br><br>
           © 2026 PIXORA
         </div>
-
       </aside>
 
     </div>
-
   </main>
 
 
   <!-- MOBILE BOTTOM NAVIGATION -->
-
   <nav class="mobile-bottom-nav">
-
     <button class="active" type="button"
       onclick="window.scrollTo({top:0,behavior:'smooth'})">
-      <span>⌂</span>
-      Home
+      <span>⌂</span>Home
     </button>
 
     <button type="button" disabled>
-      <span>⌕</span>
-      Explore
+      <span>⌕</span>Explore
     </button>
 
     <button type="button" disabled>
-      <span>▷</span>
-      Reels
+      <span>▷</span>Reels
     </button>
 
     <button type="button" id="mobileCreate">
-      <span>＋</span>
-      Create
+      <span>＋</span>Create
     </button>
 
     <button type="button" id="mobileProfile">
-      <span>◉</span>
-      Profile
+      <span>◉</span>Profile
     </button>
-
   </nav>
 
 
   <!-- CREATE POST DIALOG -->
-
   <dialog id="createDialog">
-
     <div class="dialog-head">
-
       <h2>Create a post</h2>
-
       <button type="button" aria-label="Close">×</button>
-
     </div>
 
     <form id="postForm">
-
       <label class="upload" for="photo">
-
         ＋
-
         <b>Choose a photo</b>
-
         <small>Upload an image up to 5 MB</small>
-
         <img id="preview" alt="Selected photo preview" hidden>
-
       </label>
 
-      <input
-        type="file"
-        id="photo"
-        accept="image/*"
-        hidden
-      >
+      <input type="file" id="photo" accept="image/*" hidden>
 
       <label for="caption">Write a caption</label>
-
       <textarea
         id="caption"
         maxlength="2200"
         placeholder="Share what's on your mind..."
       ></textarea>
 
-      <button class="create" type="submit">
-        Publish Post
-      </button>
-
-      <small>
-        Your post will be shared with the Pixora community.
-      </small>
-
+      <button class="create" type="submit">Publish Post</button>
+      <small>Your post will be shared with the Pixora community.</small>
     </form>
-
   </dialog>
 
 
   <!-- LOGIN / SIGNUP DIALOG -->
-
   <dialog id="authDialog" class="profile-dialog">
-
-    <button
-      type="button"
-      class="profile-close"
-      id="authClose"
-    >
-      ×
-    </button>
+    <button type="button" class="profile-close" id="authClose">×</button>
 
     <h2>✦ Pixora</h2>
-
     <p id="authHeading">Create your account</p>
 
-
     <form id="signupForm">
-
       <label for="signupUsername">Username</label>
-
-      <input
-        id="signupUsername"
-        type="text"
-        required
-        maxlength="30"
-        placeholder="Choose a username"
-      >
+      <input id="signupUsername" type="text" required maxlength="30"
+        placeholder="Choose a username">
 
       <label for="signupFullName">Full Name</label>
-
-      <input
-        id="signupFullName"
-        type="text"
-        required
-        maxlength="60"
-        placeholder="Your full name"
-      >
+      <input id="signupFullName" type="text" required maxlength="60"
+        placeholder="Your full name">
 
       <label for="signupEmail">Email</label>
-
-      <input
-        id="signupEmail"
-        type="email"
-        required
-        placeholder="Your email"
-      >
+      <input id="signupEmail" type="email" required placeholder="Your email">
 
       <label for="signupPassword">Password</label>
+      <input id="signupPassword" type="password" minlength="8" required
+        placeholder="Minimum 8 characters">
 
-      <input
-        id="signupPassword"
-        type="password"
-        minlength="8"
-        required
-        placeholder="Minimum 8 characters"
-      >
-
-      <button class="profile-primary" type="submit">
-        Create Account
-      </button>
+      <button class="profile-primary" type="submit">Create Account</button>
 
       <p>
         Already have an account?
         <button type="button" id="showLogin">Login</button>
       </p>
-
     </form>
 
 
     <form id="loginForm" hidden>
-
       <label for="loginEmail">Email</label>
-
-      <input
-        id="loginEmail"
-        type="email"
-        required
-        placeholder="Your email"
-      >
+      <input id="loginEmail" type="email" required placeholder="Your email">
 
       <label for="loginPassword">Password</label>
+      <input id="loginPassword" type="password" required
+        placeholder="Your password">
 
-      <input
-        id="loginPassword"
-        type="password"
-        required
-        placeholder="Your password"
-      >
-
-      <button class="profile-primary" type="submit">
-        Login
-      </button>
+      <button class="profile-primary" type="submit">Login</button>
 
       <p>
         New to Pixora?
-        <button type="button" id="showSignup">
-          Create Account
-        </button>
+        <button type="button" id="showSignup">Create Account</button>
       </p>
-
     </form>
 
     <p id="authMessage" role="status"></p>
-
   </dialog>
 
 
   <!-- PROFILE DIALOG -->
-
   <dialog id="profileDialog" class="profile-dialog">
-
-    <button
-      type="button"
-      class="profile-close"
-      id="profileClose"
-    >
-      ×
-    </button>
-
-
-    <!-- PROFILE VIEW -->
+    <button type="button" class="profile-close" id="profileClose">×</button>
 
     <div id="profileView">
-
       <h2>Your Profile</h2>
 
       <div class="profile-top">
-
-        <div class="profile-avatar" id="profileAvatar">
-          P
-        </div>
-
+        <div class="profile-avatar" id="profileAvatar">P</div>
         <div>
           <h2 id="profileUsername">username</h2>
-
-          <p id="profileFullName" class="profile-muted">
-            Full Name
-          </p>
+          <p id="profileFullName" class="profile-muted">Full Name</p>
         </div>
-
       </div>
 
 
       <!-- PROFILE PICTURE UPLOAD -->
-
       <div class="avatar-upload-area">
+        <label for="avatarInput">Change Profile Picture</label>
 
-        <label for="avatarInput">
-          Change Profile Picture
-        </label>
+        <input type="file" id="avatarInput" accept="image/*">
 
-        <input
-          type="file"
-          id="avatarInput"
-          accept="image/*"
-        >
+        <img id="avatarPreview" alt="Profile picture preview" hidden>
 
-        <img
-          id="avatarPreview"
-          alt="Profile picture preview"
-        >
-
-        <button
-          type="button"
-          id="uploadAvatarButton"
-        >
+        <button type="button" id="uploadAvatarButton">
           Upload Profile Picture
         </button>
 
         <p id="avatarMessage" role="status"></p>
-
       </div>
 
 
       <div class="profile-stats">
-
         <div>
           <strong id="profilePostCount">0</strong>
           <span>Posts</span>
         </div>
-
         <div>
           <strong>0</strong>
           <span>Followers</span>
         </div>
-
         <div>
           <strong>0</strong>
           <span>Following</span>
         </div>
-
       </div>
 
-      <p id="profileBio" class="profile-muted">
-        No bio added yet.
-      </p>
+      <p id="profileBio" class="profile-muted">No bio added yet.</p>
 
       <div class="profile-actions">
-
-        <button id="editProfileButton" type="button">
-          Edit Profile
-        </button>
-
-        <button id="shareProfileButton" type="button">
-          Share Profile
-        </button>
-
+        <button id="editProfileButton" type="button">Edit Profile</button>
+        <button id="shareProfileButton" type="button">Share Profile</button>
       </div>
 
       <div class="profile-grid">
@@ -966,69 +456,40 @@
         <div>Videos</div>
       </div>
 
-      <p class="profile-muted">
-        Your published posts will appear here.
-      </p>
-
+      <p class="profile-muted">Your published posts will appear here.</p>
     </div>
 
 
-    <!-- EDIT PROFILE FORM -->
-
+    <!-- EDIT PROFILE -->
     <form id="profileForm" hidden>
-
       <h2>Edit Profile</h2>
 
       <label for="editUsername">Username</label>
-
-      <input
-        id="editUsername"
-        required
-        maxlength="30"
-      >
+      <input id="editUsername" required maxlength="30">
 
       <label for="editFullName">Full Name</label>
-
-      <input
-        id="editFullName"
-        required
-        maxlength="60"
-      >
+      <input id="editFullName" required maxlength="60">
 
       <label for="editBio">Bio</label>
+      <textarea id="editBio" maxlength="150"
+        placeholder="Tell people about yourself..."></textarea>
 
-      <textarea
-        id="editBio"
-        maxlength="150"
-        placeholder="Tell people about yourself..."
-      ></textarea>
+      <button class="profile-primary" type="submit">Save Changes</button>
 
-      <button class="profile-primary" type="submit">
-        Save Changes
-      </button>
-
-      <button
-        class="profile-primary"
-        id="cancelEdit"
-        type="button"
-        style="background:var(--panel2);color:var(--text)"
-      >
+      <button class="profile-primary" id="cancelEdit" type="button"
+        style="background:var(--panel2);color:var(--text)">
         Cancel
       </button>
 
       <p id="profileMessage" role="status"></p>
-
     </form>
-
   </dialog>
 
 
-  <!-- SUPABASE LIBRARY -->
-
+  <!-- SUPABASE -->
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 
   <!-- PIXORA APP -->
-
   <script src="app.js"></script>
 
 </body>
