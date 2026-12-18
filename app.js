@@ -1933,3 +1933,647 @@ console.log("Pixora is ready!");
 // =====================================================
 // END OF COMPLETE PIXORA APP.JS
 // =====================================================
+
+
+// =====================================================
+// PIXORA REAL STORIES SYSTEM
+// Upload + View + Delete + 24 Hour Expiry
+// =====================================================
+
+const STORY_BUCKET = "story-media";
+const MAX_STORY_SIZE = 29 * 1024 * 1024;
+
+let pixoraStories = [];
+let storyGroups = [];
+let activeStoryGroup = 0;
+let activeStoryIndex = 0;
+
+// HTML elements
+const storyRow = $("storyRow");
+const addStoryButton = $("addStoryButton");
+const storyFileInput = $("storyFileInput");
+const storyViewer = $("storyViewer");
+const storyMedia = $("storyMedia");
+
+
+// GET CURRENT USER
+async function getStoryUser() {
+  const { data, error } = await supabaseClient.auth.getUser();
+
+  if (error || !data.user) {
+    return null;
+  }
+
+  currentUser = data.user;
+  return data.user;
+}
+
+
+// LOAD STORIES FROM SUPABASE
+async function loadStories() {
+  if (!storyRow) return;
+
+  const user = await getStoryUser();
+
+  storyRow.querySelectorAll(".database-story").forEach(item => {
+    item.remove();
+  });
+
+  if (!user) return;
+
+  const { data: stories, error } = await supabaseClient
+    .from("stories")
+    .select("*")
+    .gt("expires_at", new Date().toISOString())
+    .order("created_at", { ascending: true });
+
+  if (error) {
+    console.error("Stories loading:", error.message);
+    return;
+  }
+
+  const storyData = stories || [];
+  pixoraStories = storyData;
+
+  if (storyData.length === 0) return;
+
+  const userIds = [...new Set(storyData.map(item => item.user_id))];
+
+  const { data: profiles, error: profileError } = await supabaseClient
+    .from("profiles")
+    .select("id, username, full_name, avatar_url")
+    .in("id", userIds);
+
+  if (profileError) {
+    console.error("Story profiles:", profileError.message);
+  }
+
+  const profileMap = new Map(
+    (profiles || []).map(profile => [profile.id, profile])
+  );
+
+  storyGroups = [];
+
+  userIds.forEach(userId => {
+    const userStories = storyData.filter(
+      story => story.user_id === userId
+    );
+
+    if (!userStories.length) return;
+
+    storyGroups.push({
+      userId,
+      profile: profileMap.get(userId) || {},
+      stories: userStories
+    });
+  });
+
+  renderStoryCircles();
+}
+
+
+// RENDER STORY CIRCLES
+function renderStoryCircles() {
+  if (!storyRow) return;
+
+  storyRow.querySelectorAll(".database-story").forEach(item => {
+    item.remove();
+  });
+
+  storyGroups.forEach((group, groupIndex) => {
+    const button = createElement(
+      "button",
+      "story database-story"
+    );
+
+    button.type = "button";
+
+    const circle = createElement("i");
+
+    if (group.profile.avatar_url) {
+      const image = document.createElement("img");
+      image.src = group.profile.avatar_url;
+      image.alt = "";
+      circle.appendChild(image);
+    } else {
+      circle.textContent = (
+        group.profile.username || "U"
+      ).charAt(0).toUpperCase();
+    }
+
+    const name = createElement(
+      "small",
+      "",
+      group.userId === currentUser?.id
+        ? "Your story"
+        : group.profile.username || "User"
+    );
+
+    button.append(circle, name);
+
+    button.onclick = () => {
+      openStoryGroup(groupIndex, 0);
+    };
+
+    storyRow.appendChild(button);
+  });
+}
+
+
+// UPLOAD STORY
+async function uploadStory(file) {
+  const user = await getStoryUser();
+
+  if (!user) {
+    alert("Please log in to upload a story.");
+    return;
+  }
+
+  if (!file) return;
+
+  const allowedTypes = [
+    "image/jpeg",
+    "image/png",
+    "image/webp",
+    "image/gif",
+    "video/mp4",
+    "video/webm"
+  ];
+
+  if (!allowedTypes.includes(file.type)) {
+    alert("Please select a supported image or video.");
+    return;
+  }
+
+  if (file.size > MAX_STORY_SIZE) {
+    alert("Story file must be smaller than 29 MB.");
+    return;
+  }
+
+  const extension = file.name.split(".").pop().toLowerCase();
+
+  const filePath =
+    user.id + "/" +
+    Date.now() + "-" +
+    Math.random().toString(36).slice(2) +
+    "." + extension;
+
+  addStoryButton.disabled = true;
+  addStoryButton.querySelector("small").textContent = "Uploading...";
+
+  try {
+    const { error: uploadError } = await supabaseClient
+      .storage
+      .from(STORY_BUCKET)
+      .upload(filePath, file, {
+        cacheControl: "3600",
+        upsert: false,
+        contentType: file.type
+      });
+
+    if (uploadError) throw uploadError;
+
+    const { data: publicData } = supabaseClient
+      .storage
+      .from(STORY_BUCKET)
+      .getPublicUrl(filePath);
+
+    const mediaType = file.type.startsWith("video/")
+      ? "video"
+      : "image";
+
+    const { error: insertError } = await supabaseClient
+      .from("stories")
+      .insert({
+        user_id: user.id,
+        media_url: publicData.publicUrl,
+        media_type: mediaType
+      });
+
+    if (insertError) {
+      await supabaseClient.storage
+        .from(STORY_BUCKET)
+        .remove([filePath]);
+
+      throw insertError;
+    }
+
+    alert("Your story was uploaded successfully!");
+
+    await loadStories();
+
+  } catch (error) {
+    console.error("Story upload:", error);
+    alert("Story upload failed: " + error.message);
+
+  } finally {
+    addStoryButton.disabled = false;
+    addStoryButton.querySelector("small").textContent = "Your story";
+
+    if (storyFileInput) storyFileInput.value = "";
+  }
+}
+
+
+// OPEN STORY VIEWER
+function openStoryGroup(groupIndex, storyIndex) {
+  activeStoryGroup = groupIndex;
+  activeStoryIndex = storyIndex;
+
+  showActiveStory();
+
+  if (!storyViewer.open) {
+    storyViewer.showModal();
+  }
+}
+
+
+// SHOW CURRENT STORY
+function showActiveStory() {
+  const group = storyGroups[activeStoryGroup];
+
+  if (!group) return;
+
+  const story = group.stories[activeStoryIndex];
+
+  if (!story) return;
+
+  const avatar = $("storyViewerAvatar");
+  const username = $("storyViewerUsername");
+  const time = $("storyViewerTime");
+  const deleteButton = $("deleteStoryButton");
+
+  username.textContent =
+    group.profile.username || "Pixora User";
+
+  avatar.src = group.profile.avatar_url || "";
+
+  avatar.onerror = () => {
+    avatar.style.visibility = "hidden";
+  };
+
+  time.textContent = formatPostDate(story.created_at);
+
+  deleteButton.hidden = story.user_id !== currentUser?.id;
+
+  storyMedia.innerHTML = "";
+
+  const media = document.createElement(
+    story.media_type === "video" ? "video" : "img"
+  );
+
+  media.src = story.media_url;
+
+  if (story.media_type === "video") {
+    media.controls = true;
+    media.autoplay = true;
+    media.playsInline = true;
+  } else {
+    media.alt = "Story";
+  }
+
+  storyMedia.appendChild(media);
+
+  const progress = $("storyProgress");
+  progress.style.width =
+    ((activeStoryIndex + 1) / group.stories.length * 100) + "%";
+}
+
+
+// NEXT STORY
+function nextStory() {
+  const group = storyGroups[activeStoryGroup];
+
+  if (!group) return;
+
+  if (activeStoryIndex < group.stories.length - 1) {
+    activeStoryIndex++;
+    showActiveStory();
+    return;
+  }
+
+  if (activeStoryGroup < storyGroups.length - 1) {
+    activeStoryGroup++;
+    activeStoryIndex = 0;
+    showActiveStory();
+    return;
+  }
+
+  storyViewer.close();
+}
+
+
+// PREVIOUS STORY
+function previousStory() {
+  if (activeStoryIndex > 0) {
+    activeStoryIndex--;
+    showActiveStory();
+    return;
+  }
+
+  if (activeStoryGroup > 0) {
+    activeStoryGroup--;
+
+    const previousGroup = storyGroups[activeStoryGroup];
+
+    activeStoryIndex = previousGroup.stories.length - 1;
+    showActiveStory();
+  }
+}
+
+
+// DELETE STORY
+async function deleteActiveStory() {
+  const group = storyGroups[activeStoryGroup];
+
+  if (!group || group.userId !== currentUser?.id) {
+    return;
+  }
+
+  const story = group.stories[activeStoryIndex];
+
+  if (!story) return;
+
+  const confirmed = confirm("Delete this story?");
+
+  if (!confirmed) return;
+
+  try {
+    const { error: deleteError } = await supabaseClient
+      .from("stories")
+      .delete()
+      .eq("id", story.id)
+      .eq("user_id", currentUser.id);
+
+    if (deleteError) throw deleteError;
+
+    const marker = "/storage/v1/object/public/" + STORY_BUCKET + "/";
+    const filePath = story.media_url.split(marker)[1];
+
+    if (filePath) {
+      const { error: storageError } = await supabaseClient
+        .storage
+        .from(STORY_BUCKET)
+        .remove([decodeURIComponent(filePath)]);
+
+      if (storageError) {
+        console.warn("Story file cleanup:", storageError.message);
+      }
+    }
+
+    await loadStories();
+
+    if (storyGroups.length > 0) {
+      activeStoryGroup = Math.min(
+        activeStoryGroup,
+        storyGroups.length - 1
+      );
+
+      const nextGroup = storyGroups[activeStoryGroup];
+
+      if (nextGroup) {
+        activeStoryIndex = Math.min(
+          activeStoryIndex,
+          nextGroup.stories.length - 1
+        );
+
+        showActiveStory();
+      } else {
+        storyViewer.close();
+      }
+    } else {
+      storyViewer.close();
+    }
+
+  } catch (error) {
+    alert("Could not delete story: " + error.message);
+  }
+}
+
+
+// STORY BUTTON EVENTS
+if (addStoryButton && storyFileInput) {
+  addStoryButton.onclick = async () => {
+    const user = await getStoryUser();
+
+    if (!user) {
+      alert("Please log in to add your story.");
+      return;
+    }
+
+    storyFileInput.click();
+  };
+
+  storyFileInput.onchange = () => {
+    const file = storyFileInput.files[0];
+
+    if (file) uploadStory(file);
+  };
+}
+
+if ($("closeStoryViewer")) {
+  $("closeStoryViewer").onclick = () => {
+    storyViewer.close();
+  };
+}
+
+if ($("nextStoryButton")) {
+  $("nextStoryButton").onclick = nextStory;
+}
+
+if ($("previousStoryButton")) {
+  $("previousStoryButton").onclick = previousStory;
+}
+
+if ($("deleteStoryButton")) {
+  $("deleteStoryButton").onclick = deleteActiveStory;
+}
+
+
+// LOAD STORIES WHEN LOGIN SESSION CHANGES
+supabaseClient.auth.onAuthStateChange((event, session) => {
+  currentUser = session?.user || null;
+
+  if (currentUser) {
+    setTimeout(() => {
+      loadStories();
+    }, 0);
+  } else {
+    pixoraStories = [];
+    storyGroups = [];
+
+    if (storyRow) {
+      storyRow.querySelectorAll(".database-story").forEach(item => {
+        item.remove();
+      });
+    }
+  }
+});
+
+console.log("Pixora Stories system loaded!");
+
+// =====================================================
+// PIXORA STORY VIEWERS SYSTEM
+// =====================================================
+
+// Record a view when another user watches a story
+async function recordPixoraStoryView(story) {
+  if (!currentUser || !story || story.user_id === currentUser.id) {
+    return;
+  }
+
+  const { error } = await supabaseClient
+    .from("story_views")
+    .upsert(
+      {
+        story_id: story.id,
+        viewer_id: currentUser.id
+      },
+      {
+        onConflict: "story_id,viewer_id",
+        ignoreDuplicates: true
+      }
+    );
+
+  if (error) {
+    console.error("Story view error:", error.message);
+  }
+}
+
+// Create viewers button and panel
+async function loadPixoraStoryViewers(story, footer) {
+  if (!story || !footer || !currentUser) return;
+
+  const isOwner = story.user_id === currentUser.id;
+
+  let viewerBox = footer.querySelector(".pixora-viewers-box");
+
+  if (!viewerBox) {
+    viewerBox = document.createElement("div");
+    viewerBox.className = "pixora-viewers-box";
+    viewerBox.style.cssText =
+      "margin-top:10px;width:100%;color:white;font-size:13px;";
+
+    footer.appendChild(viewerBox);
+  }
+
+  viewerBox.innerHTML = "";
+
+  if (!isOwner) return;
+
+  const { count, error } = await supabaseClient
+    .from("story_views")
+    .select("id", { count: "exact", head: true })
+    .eq("story_id", story.id);
+
+  if (error) {
+    console.error("Viewer count error:", error.message);
+    return;
+  }
+
+  const button = document.createElement("button");
+  button.type = "button";
+  button.textContent = "👁 Viewers (" + (count || 0) + ")";
+  button.style.cssText =
+    "background:#29243b;color:white;border:1px solid #65558a;" +
+    "padding:8px 14px;border-radius:20px;cursor:pointer;";
+
+  const list = document.createElement("div");
+  list.hidden = true;
+  list.style.cssText =
+    "margin-top:10px;max-height:180px;overflow-y:auto;" +
+    "background:#211c30;padding:10px;border-radius:10px;";
+
+  button.onclick = async () => {
+    list.hidden = !list.hidden;
+
+    if (!list.hidden && !list.dataset.loaded) {
+      list.textContent = "Loading viewers...";
+
+      const { data: views, error: viewsError } = await supabaseClient
+        .from("story_views")
+        .select("viewer_id, viewed_at")
+        .eq("story_id", story.id)
+        .order("viewed_at", { ascending: false });
+
+      if (viewsError) {
+        list.textContent = "Could not load viewers.";
+        console.error(viewsError.message);
+        return;
+      }
+
+      if (!views || views.length === 0) {
+        list.textContent = "No viewers yet.";
+        list.dataset.loaded = "true";
+        return;
+      }
+
+      const viewerIds = [...new Set(views.map(view => view.viewer_id))];
+
+      const { data: profiles, error: profilesError } = await supabaseClient
+        .from("profiles")
+        .select("id, username, full_name, avatar_url")
+        .in("id", viewerIds);
+
+      if (profilesError) {
+        list.textContent = "Could not load viewer profiles.";
+        console.error(profilesError.message);
+        return;
+      }
+
+      list.innerHTML = "";
+
+      views.forEach(view => {
+        const profile = (profiles || []).find(
+          item => item.id === view.viewer_id
+        );
+
+        const row = document.createElement("div");
+        row.style.cssText =
+          "display:flex;align-items:center;gap:10px;padding:7px 0;";
+
+        const avatar = document.createElement("img");
+        avatar.src = profile?.avatar_url || "";
+        avatar.alt = "";
+        avatar.style.cssText =
+          "width:32px;height:32px;border-radius:50%;object-fit:cover;" +
+          "background:#514765;";
+
+        const name = document.createElement("span");
+        name.textContent =
+          profile?.username || profile?.full_name || "Pixora User";
+
+        row.append(avatar, name);
+        list.appendChild(row);
+      });
+
+      list.dataset.loaded = "true";
+    }
+  };
+
+  viewerBox.append(button, list);
+}
+
+// Extend the existing story viewer without removing its original features
+const pixoraOriginalShowActiveStory = showActiveStory;
+
+showActiveStory = function () {
+  pixoraOriginalShowActiveStory();
+
+  const group = storyGroups[activeStoryGroup];
+  if (!group) return;
+
+  const story = group.stories[activeStoryIndex];
+  if (!story) return;
+
+  const footer = document.getElementById("storyViewerFooter");
+  if (!footer) return;
+
+  const oldBox = footer.querySelector(".pixora-viewers-box");
+  if (oldBox) oldBox.remove();
+
+  recordPixoraStoryView(story);
+  loadPixoraStoryViewers(story, footer);
+};
+
+console.log("Pixora Story Viewers system loaded!");

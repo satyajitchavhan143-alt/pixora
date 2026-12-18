@@ -103,43 +103,64 @@
         </section>
 
 
-        <!-- STORIES -->
-        <section class="stories">
-          <div class="section-heading">
-            <div>
-              <h2>Stories</h2>
-              <p>Moments from your community</p>
-            </div>
-            <span class="live-label">● LIVE</span>
-          </div>
 
-          <div class="story-row">
-            <div class="story">
-              <i>＋</i>
-              <small>Your story</small>
-            </div>
+<!-- PIXORA REAL STORIES -->
 
-            <div class="story">
-              <i>A</i>
-              <small>ananya</small>
-            </div>
+<section class="stories" id="storiesSection">
 
-            <div class="story">
-              <i>R</i>
-              <small>rahul.jpg</small>
-            </div>
+  <div class="section-heading">
+    <div>
+      <h2>Stories</h2>
+      <p>Moments from your community</p>
+    </div>
+    <span class="live-label">● LIVE</span>
+  </div>
 
-            <div class="story">
-              <i>M</i>
-              <small>meera</small>
-            </div>
+  <div class="story-row" id="storyRow">
+    <button class="story story-add" id="addStoryButton" type="button">
+      <i>＋</i>
+      <small>Your story</small>
+    </button>
 
-            <div class="story">
-              <i>K</i>
-              <small>karan_</small>
-            </div>
-          </div>
-        </section>
+    <input
+      type="file"
+      id="storyFileInput"
+      accept="image/jpeg,image/png,image/webp,image/gif,video/mp4,video/webm"
+      hidden
+    />
+  </div>
+
+</section>
+
+<!-- STORY VIEWER -->
+
+<dialog id="storyViewer" class="story-viewer">
+  <div class="story-viewer-content">
+
+    <div class="story-progress" id="storyProgress"></div>
+
+    <div class="story-viewer-header">
+      <div class="story-viewer-user">
+        <img id="storyViewerAvatar" alt="Profile picture">
+        <span id="storyViewerUsername">username</span>
+      </div>
+
+      <button id="deleteStoryButton" type="button" hidden>Delete</button>
+      <button id="closeStoryViewer" type="button" aria-label="Close story">×</button>
+    </div>
+
+    <div class="story-media-container" id="storyMediaContainer">
+      <button id="previousStoryButton" type="button" aria-label="Previous story">‹</button>
+      <div id="storyMedia"></div>
+      <button id="nextStoryButton" type="button" aria-label="Next story">›</button>
+    </div>
+
+    <div class="story-viewer-footer">
+      <span id="storyViewerTime"></span>
+    </div>
+
+  </div>
+</dialog>
 
 
         <!-- FEED HEADER -->
