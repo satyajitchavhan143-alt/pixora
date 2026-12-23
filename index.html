@@ -27,8 +27,8 @@
       <button type="button">
         <span>▷</span> Reels
       </button>
-      <button type="button">
-        <span>✉</span> Messages
+      <button type="button" id="messagesNav">
+        <span>✉</span> Messages <span class="chat-unread-badge" id="chatUnreadBadge" hidden>0</span>
       </button>
       <button type="button">
         <span>♡</span> Notifications
@@ -271,32 +271,7 @@
             <span>✦</span>
           </div>
 
-          <div class="suggested-person">
-            <div class="person-avatar avatar-one">S</div>
-            <div>
-              <b>sakshi.p</b>
-              <small>Suggested for you</small>
-            </div>
-            <a href="#">Follow</a>
-          </div>
-
-          <div class="suggested-person">
-            <div class="person-avatar avatar-two">V</div>
-            <div>
-              <b>varun_clicks</b>
-              <small>Suggested for you</small>
-            </div>
-            <a href="#">Follow</a>
-          </div>
-
-          <div class="suggested-person">
-            <div class="person-avatar avatar-three">N</div>
-            <div>
-              <b>neha_here</b>
-              <small>Suggested for you</small>
-            </div>
-            <a href="#">Follow</a>
-          </div>
+          <div id="suggestedPeopleList"><p class="pixora-muted">Log in to discover people.</p></div>
         </section>
 
         <div class="discover-footer">
@@ -454,14 +429,14 @@
           <strong id="profilePostCount">0</strong>
           <span>Posts</span>
         </div>
-        <div>
-          <strong>0</strong>
+        <button type="button" class="profile-stat-button" id="showFollowersButton">
+          <strong id="profileFollowersCount">0</strong>
           <span>Followers</span>
-        </div>
-        <div>
-          <strong>0</strong>
+        </button>
+        <button type="button" class="profile-stat-button" id="showFollowingButton">
+          <strong id="profileFollowingCount">0</strong>
           <span>Following</span>
-        </div>
+        </button>
       </div>
 
       <p id="profileBio" class="profile-muted">No bio added yet.</p>
@@ -506,6 +481,28 @@
     </form>
   </dialog>
 
+
+  <!-- FOLLOW LIST DIALOG -->
+  <dialog id="followDialog" class="pixora-dialog">
+    <div class="pixora-dialog-head"><h2 id="followDialogTitle">Followers</h2><button type="button" id="closeFollowDialog" aria-label="Close">×</button></div>
+    <div id="followDialogList" class="pixora-dialog-list"></div>
+  </dialog>
+
+  <!-- PIXORA DIRECT MESSAGES -->
+  <dialog id="chatDialog" class="pixora-dialog pixora-chat-dialog">
+    <div class="pixora-dialog-head"><h2>Messages</h2><button type="button" id="closeChatDialog" aria-label="Close">×</button></div>
+    <div class="pixora-chat-layout">
+      <aside class="pixora-chat-people"><input id="chatSearchInput" type="search" placeholder="Search people..."><div id="chatPeopleList"></div></aside>
+      <section class="pixora-chat-main">
+        <div id="chatEmptyState" class="pixora-chat-empty">Select a person to start chatting.</div>
+        <div id="chatActivePanel" hidden>
+          <div class="pixora-chat-header"><div id="chatPartnerAvatar" class="pixora-chat-avatar">P</div><div><b id="chatPartnerName">Pixora user</b><small id="chatPartnerStatus">Offline</small></div></div>
+          <div id="chatMessages" class="pixora-chat-messages"></div>
+          <form id="chatComposer" class="pixora-chat-composer"><input id="chatPhotoInput" type="file" accept="image/*" hidden><button id="chatAttachButton" type="button" title="Attach photo">＋</button><input id="chatTextInput" type="text" maxlength="2000" placeholder="Write a message..." autocomplete="off"><button type="submit">Send</button></form>
+        </div>
+      </section>
+    </div>
+  </dialog>
 
   <!-- SUPABASE -->
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>

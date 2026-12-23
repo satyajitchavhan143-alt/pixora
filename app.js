@@ -2577,3 +2577,307 @@ showActiveStory = function () {
 };
 
 console.log("Pixora Story Viewers system loaded!");
+
+
+// =====================================================
+// PIXORA FOLLOW SYSTEM + DIRECT MESSAGES
+// =====================================================
+
+let pixoraFollowRows = [];
+let pixoraChatPartner = null;
+let pixoraConversationId = null;
+let pixoraChatChannel = null;
+let pixoraPresenceChannel = null;
+let pixoraChatPeople = [];
+let pixoraChatMessages = [];
+let pixoraOnlineUsers = new Set();
+
+function pixoraMakeAvatar(profile, className = "pixora-person-avatar") {
+  const box = document.createElement("div");
+  box.className = className;
+  if (profile?.avatar_url) {
+    const img = document.createElement("img");
+    img.src = profile.avatar_url;
+    img.alt = "";
+    box.appendChild(img);
+  } else {
+    box.textContent = (profile?.username || profile?.full_name || "P").charAt(0).toUpperCase();
+  }
+  return box;
+}
+
+async function pixoraLoadFollowStats() {
+  if (!currentUser) return;
+  const [{ count: followers }, { count: following }] = await Promise.all([
+    supabaseClient.from("follows").select("id", { count: "exact", head: true }).eq("following_id", currentUser.id),
+    supabaseClient.from("follows").select("id", { count: "exact", head: true }).eq("follower_id", currentUser.id)
+  ]);
+  if ($("profileFollowersCount")) $("profileFollowersCount").textContent = followers ?? 0;
+  if ($("profileFollowingCount")) $("profileFollowingCount").textContent = following ?? 0;
+}
+
+async function pixoraLoadSuggestedPeople() {
+  const host = $("suggestedPeopleList");
+  if (!host || !currentUser) return;
+  host.textContent = "Loading people...";
+  const { data, error } = await supabaseClient.from("profiles")
+    .select("id, username, full_name, avatar_url")
+    .neq("id", currentUser.id).order("created_at", { ascending: false }).limit(8);
+  if (error) { host.textContent = "Could not load people."; console.error(error); return; }
+  const people = data || [];
+  if (!people.length) { host.textContent = "No other users yet. Invite a friend to Pixora!"; return; }
+  const { data: follows } = await supabaseClient.from("follows").select("following_id").eq("follower_id", currentUser.id);
+  const followingSet = new Set((follows || []).map(x => x.following_id));
+  host.replaceChildren();
+  people.forEach(profile => {
+    const row = document.createElement("div"); row.className = "suggested-person pixora-person-row";
+    row.appendChild(pixoraMakeAvatar(profile));
+    const meta = document.createElement("div"); meta.className = "pixora-person-meta";
+    const name = document.createElement("b"); name.textContent = profile.username || profile.full_name || "Pixora User";
+    const small = document.createElement("small"); small.textContent = "Suggested for you";
+    meta.append(name, small);
+    const btn = document.createElement("button"); btn.type = "button"; btn.className = "pixora-follow-button";
+    const isFollowing = followingSet.has(profile.id); btn.textContent = isFollowing ? "Following" : "Follow";
+    if (isFollowing) btn.classList.add("is-following");
+    btn.onclick = async () => {
+      btn.disabled = true;
+      try {
+        if (followingSet.has(profile.id)) {
+          const { error: e } = await supabaseClient.from("follows").delete().eq("follower_id", currentUser.id).eq("following_id", profile.id);
+          if (e) throw e; followingSet.delete(profile.id); btn.textContent = "Follow"; btn.classList.remove("is-following");
+        } else {
+          const { error: e } = await supabaseClient.from("follows").insert({ follower_id: currentUser.id, following_id: profile.id });
+          if (e) throw e; followingSet.add(profile.id); btn.textContent = "Following"; btn.classList.add("is-following");
+        }
+        await pixoraLoadFollowStats();
+      } catch (e) { alert("Follow update failed: " + e.message); }
+      finally { btn.disabled = false; }
+    };
+    row.append(meta, btn); host.appendChild(row);
+  });
+}
+
+async function pixoraShowFollowList(kind) {
+  if (!currentUser) return;
+  const dialog = $("followDialog"), list = $("followDialogList");
+  $("followDialogTitle").textContent = kind === "followers" ? "Followers" : "Following";
+  list.textContent = "Loading..."; dialog.showModal();
+  const field = kind === "followers" ? "follower_id" : "following_id";
+  const { data: rows, error } = await supabaseClient.from("follows").select("follower_id, following_id").eq(kind === "followers" ? "following_id" : "follower_id", currentUser.id);
+  if (error) { list.textContent = "Could not load list: " + error.message; return; }
+  const ids = (rows || []).map(r => kind === "followers" ? r.follower_id : r.following_id);
+  if (!ids.length) { list.textContent = "No " + kind + " yet."; return; }
+  const { data: profiles, error: pError } = await supabaseClient.from("profiles").select("id, username, full_name, avatar_url").in("id", ids);
+  if (pError) { list.textContent = "Could not load profiles."; return; }
+  list.replaceChildren();
+  (profiles || []).forEach(p => {
+    const row = document.createElement("div"); row.className = "pixora-person-row"; row.appendChild(pixoraMakeAvatar(p));
+    const meta = document.createElement("div"); meta.className = "pixora-person-meta";
+    const b = document.createElement("b"); b.textContent = p.username || p.full_name || "Pixora User";
+    const small = document.createElement("small"); small.textContent = p.full_name || "Pixora member"; meta.append(b, small); row.appendChild(meta); list.appendChild(row);
+  });
+}
+
+if ($("showFollowersButton")) $("showFollowersButton").onclick = () => pixoraShowFollowList("followers");
+if ($("showFollowingButton")) $("showFollowingButton").onclick = () => pixoraShowFollowList("following");
+if ($("closeFollowDialog")) $("closeFollowDialog").onclick = () => $("followDialog").close();
+
+async function pixoraLoadChatPeople() {
+  if (!currentUser) return;
+  const list = $("chatPeopleList"); list.textContent = "Loading...";
+  const { data: profiles, error } = await supabaseClient.from("profiles")
+    .select("id, username, full_name, avatar_url, last_seen_at").neq("id", currentUser.id).order("username").limit(100);
+  if (error) { list.textContent = "Could not load users: " + error.message; return; }
+  pixoraChatPeople = profiles || [];
+  pixoraRenderChatPeople(pixoraChatPeople);
+}
+
+function pixoraRenderChatPeople(people) {
+  const list = $("chatPeopleList"); if (!list) return; list.replaceChildren();
+  if (!people.length) { list.textContent = "No other users yet."; return; }
+  people.forEach(p => {
+    const btn = document.createElement("button"); btn.type = "button"; btn.className = "pixora-chat-person";
+    if (pixoraChatPartner?.id === p.id) btn.classList.add("active");
+    btn.appendChild(pixoraMakeAvatar(p));
+    const meta = document.createElement("span"); meta.className = "pixora-person-meta";
+    const b = document.createElement("b"); b.textContent = p.username || p.full_name || "Pixora User";
+    const small = document.createElement("small"); small.textContent = pixoraOnlineUsers.has(p.id) ? "Online" : (p.last_seen_at ? "Last seen " + new Date(p.last_seen_at).toLocaleString("en-IN", { dateStyle: "short", timeStyle: "short" }) : "Offline");
+    meta.append(b, small); btn.appendChild(meta); btn.onclick = () => pixoraOpenConversation(p); list.appendChild(btn);
+  });
+}
+
+async function pixoraGetOrCreateConversation(otherId) {
+  const [user_one, user_two] = [currentUser.id, otherId].sort();
+  const existing = await supabaseClient.from("conversations").select("id")
+    .eq("user_one", user_one).eq("user_two", user_two).maybeSingle();
+  if (existing.error) throw existing.error;
+  if (existing.data) return existing.data.id;
+  const created = await supabaseClient.from("conversations")
+    .insert({ user_one, user_two }).select("id").single();
+  if (created.error) {
+    // If both users opened the same chat simultaneously, reuse the row that won the race.
+    const retry = await supabaseClient.from("conversations").select("id")
+      .eq("user_one", user_one).eq("user_two", user_two).maybeSingle();
+    if (retry.data) return retry.data.id;
+    throw created.error;
+  }
+  return created.data.id;
+}
+
+async function pixoraOpenConversation(profile) {
+  if (!currentUser) return;
+  pixoraChatPartner = profile;
+  $("chatEmptyState").hidden = true; $("chatActivePanel").hidden = false;
+  $("chatPartnerName").textContent = profile.username || profile.full_name || "Pixora User";
+  const avatar = $("chatPartnerAvatar"); avatar.replaceChildren();
+  if (profile.avatar_url) { const img = document.createElement("img"); img.src = profile.avatar_url; img.alt = ""; avatar.appendChild(img); }
+  else avatar.textContent = (profile.username || "P").charAt(0).toUpperCase();
+  $("chatPartnerStatus").textContent = pixoraOnlineUsers.has(profile.id) ? "Online" : (profile.last_seen_at ? "Last seen " + new Date(profile.last_seen_at).toLocaleString("en-IN", { dateStyle: "short", timeStyle: "short" }) : "Offline");
+  pixoraRenderChatPeople(pixoraChatPeople);
+  if (pixoraChatChannel) { await supabaseClient.removeChannel(pixoraChatChannel); pixoraChatChannel = null; }
+  try {
+    pixoraConversationId = await pixoraGetOrCreateConversation(profile.id);
+    await pixoraLoadMessages();
+    pixoraChatChannel = supabaseClient.channel("pixora-chat-" + pixoraConversationId)
+      .on("postgres_changes", { event: "INSERT", schema: "public", table: "messages", filter: "conversation_id=eq." + pixoraConversationId }, payload => pixoraHandleIncomingMessage(payload.new))
+      .subscribe();
+  } catch (e) { alert("Could not open chat: " + e.message); }
+}
+
+async function pixoraSignedMediaUrl(path) {
+  const { data, error } = await supabaseClient.storage.from("chat-media").createSignedUrl(path, 3600);
+  if (error) { console.warn("Chat image URL:", error.message); return ""; }
+  return data.signedUrl;
+}
+
+async function pixoraLoadMessages() {
+  const box = $("chatMessages"); box.textContent = "Loading messages...";
+  const { data, error } = await supabaseClient.from("messages").select("*").eq("conversation_id", pixoraConversationId).is("deleted_at", null).order("created_at", { ascending: true }).limit(200);
+  if (error) { box.textContent = "Could not load messages: " + error.message; return; }
+  pixoraChatMessages = data || []; box.replaceChildren();
+  for (const message of pixoraChatMessages) await pixoraRenderMessage(message, false);
+  box.scrollTop = box.scrollHeight;
+  const unread = pixoraChatMessages.filter(m => m.sender_id !== currentUser.id && !m.read_at).map(m => m.id);
+  if (unread.length) await supabaseClient.from("messages").update({ read_at: new Date().toISOString() }).in("id", unread);
+  await pixoraUpdateUnreadBadge();
+}
+
+async function pixoraRenderMessage(message, scroll = true) {
+  const box = $("chatMessages"); if (!box) return;
+  const bubble = document.createElement("div"); bubble.className = "pixora-message" + (message.sender_id === currentUser.id ? " mine" : "");
+  if (message.media_path) {
+    const url = await pixoraSignedMediaUrl(message.media_path);
+    if (url) { const img = document.createElement("img"); img.src = url; img.alt = "Shared photo"; bubble.appendChild(img); }
+  }
+  if (message.content) { const text = document.createElement("div"); text.textContent = message.content; bubble.appendChild(text); }
+  const time = document.createElement("time"); time.textContent = new Date(message.created_at).toLocaleTimeString("en-IN", { hour: "2-digit", minute: "2-digit" }); bubble.appendChild(time);
+  if (message.sender_id === currentUser.id) {
+    const del = document.createElement("button"); del.type = "button"; del.textContent = "Delete"; del.className = "pixora-message-delete"; del.onclick = () => pixoraDeleteMessage(message.id); bubble.appendChild(del);
+  }
+  box.appendChild(bubble); if (scroll) box.scrollTop = box.scrollHeight;
+}
+
+async function pixoraHandleIncomingMessage(message) {
+  if (!message || pixoraChatMessages.some(m => m.id === message.id)) return;
+  pixoraChatMessages.push(message);
+  if (message.sender_id !== currentUser.id && pixoraChatPartner?.id === message.sender_id) {
+    await pixoraRenderMessage(message);
+    await supabaseClient.from("messages").update({ read_at: new Date().toISOString() }).eq("id", message.id);
+  }
+  await pixoraUpdateUnreadBadge();
+}
+
+async function pixoraUpdateUnreadBadge() {
+  if (!currentUser) return;
+  const { count, error } = await supabaseClient.from("messages").select("id", { count: "exact", head: true }).neq("sender_id", currentUser.id).is("read_at", null).is("deleted_at", null);
+  if (error) { console.warn("Unread count:", error.message); return; }
+  const badge = $("chatUnreadBadge"); if (badge) { badge.textContent = count || 0; badge.hidden = !count; }
+}
+
+async function pixoraSendMessage(content = "", file = null) {
+  if (!pixoraConversationId || !currentUser) return;
+  let media_path = null, media_type = null;
+  if (file) {
+    if (!file.type.startsWith("image/")) throw new Error("Please choose an image file.");
+    if (file.size > 8 * 1024 * 1024) throw new Error("Image must be smaller than 8 MB.");
+    const safeName = file.name.replace(/[^a-zA-Z0-9._-]/g, "_");
+    media_path = pixoraConversationId + "/" + currentUser.id + "/" + Date.now() + "-" + safeName;
+    const { error: uploadError } = await supabaseClient.storage.from("chat-media").upload(media_path, file, { upsert: false, contentType: file.type });
+    if (uploadError) throw uploadError; media_type = file.type;
+  }
+  const { data, error } = await supabaseClient.from("messages").insert({ conversation_id: pixoraConversationId, sender_id: currentUser.id, content: content.trim(), media_path, media_type }).select("*").single();
+  if (error) throw error;
+  // Realtime echoes the insert; render immediately and deduplicate the echo.
+  if (!pixoraChatMessages.some(m => m.id === data.id)) { pixoraChatMessages.push(data); await pixoraRenderMessage(data); }
+}
+
+async function pixoraDeleteMessage(id) {
+  if (!confirm("Delete this message?")) return;
+  const { error } = await supabaseClient.from("messages").update({ deleted_at: new Date().toISOString() }).eq("id", id).eq("sender_id", currentUser.id);
+  if (error) { alert("Could not delete message: " + error.message); return; }
+  await pixoraLoadMessages();
+}
+
+async function pixoraStartPresence() {
+  if (!currentUser) return;
+  if (pixoraPresenceChannel) await supabaseClient.removeChannel(pixoraPresenceChannel);
+  pixoraPresenceChannel = supabaseClient.channel("pixora-presence", { config: { presence: { key: currentUser.id } } });
+  pixoraPresenceChannel.on("presence", { event: "sync" }, () => {
+    const state = pixoraPresenceChannel.presenceState();
+    pixoraOnlineUsers = new Set(Object.keys(state));
+    if (pixoraChatPartner) $("chatPartnerStatus").textContent = pixoraOnlineUsers.has(pixoraChatPartner.id) ? "Online" : (pixoraChatPartner.last_seen_at ? "Last seen " + new Date(pixoraChatPartner.last_seen_at).toLocaleString("en-IN", { dateStyle: "short", timeStyle: "short" }) : "Offline");
+    pixoraRenderChatPeople(pixoraChatPeople);
+  }).subscribe(async status => { if (status === "SUBSCRIBED") await pixoraPresenceChannel.track({ online_at: new Date().toISOString() }); });
+}
+
+async function pixoraOpenChat() {
+  if (!currentUser) { alert("Please log in to use messages."); return; }
+  $("chatDialog").showModal();
+  await pixoraLoadChatPeople();
+  await pixoraUpdateUnreadBadge();
+}
+
+if ($("messagesNav")) $("messagesNav").onclick = pixoraOpenChat;
+if ($("closeChatDialog")) $("closeChatDialog").onclick = async () => { $("chatDialog").close(); if (pixoraChatChannel) { await supabaseClient.removeChannel(pixoraChatChannel); pixoraChatChannel = null; } pixoraChatPartner = null; pixoraConversationId = null; };
+if ($("chatSearchInput")) $("chatSearchInput").oninput = () => { const q = $("chatSearchInput").value.trim().toLowerCase(); pixoraRenderChatPeople(pixoraChatPeople.filter(p => (p.username || p.full_name || "").toLowerCase().includes(q))); };
+if ($("chatAttachButton")) $("chatAttachButton").onclick = () => $("chatPhotoInput").click();
+if ($("chatPhotoInput")) $("chatPhotoInput").onchange = async () => { const file = $("chatPhotoInput").files?.[0]; if (!file) return; try { await pixoraSendMessage("", file); } catch (e) { alert("Photo send failed: " + e.message); } finally { $("chatPhotoInput").value = ""; } };
+if ($("chatComposer")) $("chatComposer").onsubmit = async event => { event.preventDefault(); const input = $("chatTextInput"); const content = input.value.trim(); if (!content) return; input.disabled = true; try { await pixoraSendMessage(content); input.value = ""; } catch (e) { alert("Message send failed: " + e.message); } finally { input.disabled = false; input.focus(); } };
+
+// Hook into existing profile/auth lifecycle without replacing original functions.
+const pixoraOriginalRenderProfile = renderProfile;
+renderProfile = async function () { await pixoraOriginalRenderProfile(); await pixoraLoadFollowStats(); };
+const pixoraOriginalCheckLoginSession = checkLoginSession;
+checkLoginSession = async function () { await pixoraOriginalCheckLoginSession(); if (currentUser) { await pixoraLoadFollowStats(); await pixoraLoadSuggestedPeople(); await pixoraUpdateUnreadBadge(); await pixoraStartPresence(); } };
+const pixoraOriginalUpdateAuthScreen = updateAuthScreen;
+updateAuthScreen = function (user) { pixoraOriginalUpdateAuthScreen(user); if (!user) { pixoraOnlineUsers.clear(); if (pixoraPresenceChannel) supabaseClient.removeChannel(pixoraPresenceChannel); pixoraPresenceChannel = null; } else { setTimeout(() => { pixoraLoadSuggestedPeople(); pixoraUpdateUnreadBadge(); pixoraStartPresence(); }, 0); } };
+
+console.log("Pixora Follow + Direct Messages loaded!");
+
+
+// Ensure features initialize for an already-authenticated browser session.
+setTimeout(async () => {
+  try {
+    const { data } = await supabaseClient.auth.getSession();
+    if (data.session?.user) {
+      currentUser = data.session.user;
+      await pixoraLoadFollowStats();
+      await pixoraLoadSuggestedPeople();
+      await pixoraUpdateUnreadBadge();
+      await pixoraStartPresence();
+    }
+  } catch (error) { console.warn("Pixora social features startup:", error.message); }
+}, 0);
+
+
+async function pixoraUpdateLastSeen() {
+  if (!currentUser) return;
+  const { error } = await supabaseClient.from("profiles").update({ last_seen_at: new Date().toISOString() }).eq("id", currentUser.id);
+  if (error) console.warn("Last seen update:", error.message);
+}
+
+document.addEventListener("visibilitychange", () => {
+  if (document.visibilityState === "hidden") pixoraUpdateLastSeen();
+  else if (currentUser) pixoraUpdateLastSeen();
+});
+window.addEventListener("pagehide", () => { pixoraUpdateLastSeen(); });
