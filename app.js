@@ -187,9 +187,11 @@ if ($("showSignup")) {
 }
 
 
-if ($("mobileAuth")) {
-  $("mobileAuth").onclick = () => {
-    if (!currentUser) {
+if ($("#mobileAuth")) {
+  $("#mobileAuth").onclick = () => {
+    if (currentUser) {
+      $("#profileNav").click();
+    } else {
       showSignup();
       authDialog.showModal();
     }
@@ -580,6 +582,9 @@ if ($("profileNav")) {
 
 if ($("mobileProfile")) {
   $("mobileProfile").onclick = openProfile;
+}
+if ($("mobileMessages")) {
+  $("mobileMessages").onclick = pixoraOpenChat;
 }
 
 if ($("suggestionProfileLink")) {
